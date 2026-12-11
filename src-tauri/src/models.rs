@@ -16,6 +16,55 @@ pub struct Profile {
     pub remarks: String,
     #[serde(default)]
     pub mysql_databases: MysqlDatabaseList,
+    #[serde(default)]
+    pub mysql_advanced: MysqlAdvanced,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MysqlAdvanced {
+    pub character_set: String,
+    pub encoding: String,
+    pub keepalive_enabled: bool,
+    pub keepalive_seconds: u32,
+    pub connection_timeout_enabled: bool,
+    pub connection_timeout_seconds: u32,
+    pub read_timeout_enabled: bool,
+    pub read_timeout_seconds: u32,
+    pub write_timeout_enabled: bool,
+    pub write_timeout_seconds: u32,
+    pub compression: bool,
+    pub auto_connect: bool,
+    pub socket_enabled: bool,
+    pub socket_path: String,
+    pub session_limit_enabled: bool,
+    pub session_limit: u32,
+    pub initial_queries: String,
+}
+
+impl Default for MysqlAdvanced {
+    // Match the verified Navicat defaults for its Advanced tab.
+    fn default() -> Self {
+        Self {
+            character_set: "Auto".into(),
+            encoding: "65001 - [utf-8] Unicode (UTF-8)".into(),
+            keepalive_enabled: false,
+            keepalive_seconds: 240,
+            connection_timeout_enabled: true,
+            connection_timeout_seconds: 30,
+            read_timeout_enabled: false,
+            read_timeout_seconds: 30,
+            write_timeout_enabled: true,
+            write_timeout_seconds: 30,
+            compression: false,
+            auto_connect: false,
+            socket_enabled: false,
+            socket_path: "/tmp/mysql.sock".into(),
+            session_limit_enabled: false,
+            session_limit: 0,
+            initial_queries: String::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -100,6 +149,12 @@ mod tests {
         assert!(profile.remarks.is_empty());
         assert!(!profile.mysql_databases.enabled);
         assert!(profile.mysql_databases.entries.is_empty());
+        assert_eq!(profile.mysql_advanced.character_set, "Auto");
+        assert!(profile.mysql_advanced.connection_timeout_enabled);
+        assert_eq!(profile.mysql_advanced.connection_timeout_seconds, 30);
+        profile.mysql_advanced.initial_queries = "SELECT 1;\nSELECT 2;".into();
+        profile.mysql_advanced.socket_enabled = true;
+        profile.mysql_advanced.socket_path = "/tmp/test.sock".into();
         profile.mysql_databases.enabled = true;
         profile.mysql_databases.entries = vec![DatabaseListEntry {
             name: "数据库一".into(),
@@ -110,6 +165,12 @@ mod tests {
         let encoded = serde_json::to_vec(&profile).unwrap();
         let decoded: Profile = serde_json::from_slice(&encoded).unwrap();
         assert_eq!(decoded.remarks, profile.remarks);
+        assert_eq!(
+            decoded.mysql_advanced.initial_queries,
+            "SELECT 1;\nSELECT 2;"
+        );
+        assert!(decoded.mysql_advanced.socket_enabled);
+        assert_eq!(decoded.mysql_advanced.socket_path, "/tmp/test.sock");
         assert!(decoded.mysql_databases.enabled);
         assert_eq!(decoded.mysql_databases.entries[0].name, "数据库一");
         assert!(decoded.mysql_databases.entries[0].enabled);

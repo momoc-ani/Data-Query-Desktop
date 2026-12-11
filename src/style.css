@@ -1145,3 +1145,73 @@ input::placeholder {
 .database-list-editor:disabled {
   opacity: .5;
 }
+
+.mysql-connection-dialog .connection-advanced {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.mysql-connection-dialog .connection-advanced[hidden] {
+  display: none;
+}
+.mysql-connection-dialog.advanced-active .connection-diagram {
+  padding-top: 20px;
+  padding-bottom: 12px;
+}
+.advanced-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(240px, 300px);
+  align-content: start;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 3px;
+  width: min(510px, 100%);
+  margin: 0 auto;
+  padding-top: 2px;
+}
+.advanced-settings-grid > label:not(.advanced-toggle) { text-align: right; }
+.advanced-settings-grid input,
+.advanced-settings-grid select {
+  width: 100%;
+  min-height: 24px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.advanced-timeout-list { display: flex; flex-direction: column; gap: 2px; }
+.advanced-timeout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px;
+  align-items: center;
+  gap: 7px;
+}
+.advanced-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.advanced-toggle input,
+.database-list-table input[type="checkbox"] { width: 16px; min-height: 16px; margin: 0; }
+.advanced-timeout input { text-align: right; }
+.initial-query-field { display: flex; gap: 3px; }
+.initial-query-field input { flex: 1; min-width: 0; }
+.advanced-compatibility { justify-self: start; }
+.initial-query-dialog {
+  width: min(640px, calc(100vw - 32px));
+  height: min(480px, calc(100vh - 32px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--bg);
+}
+.initial-query-dialog::backdrop { background: var(--shadow); }
+.initial-query-dialog form { display: flex; flex-direction: column; gap: 12px; height: 100%; }
+.initial-query-dialog h2 { margin: 0; text-align: center; font-size: 14px; }
+.initial-query-dialog textarea {
+  flex: 1;
+  min-height: 100px;
+  resize: none;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+}
+.initial-query-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }

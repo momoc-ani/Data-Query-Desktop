@@ -9,6 +9,25 @@ export interface MysqlDatabaseList {
   enabled: boolean;
   entries: DatabaseListEntry[];
 }
+export interface MysqlAdvanced {
+  characterSet: string; encoding: string;
+  keepaliveEnabled: boolean; keepaliveSeconds: number;
+  connectionTimeoutEnabled: boolean; connectionTimeoutSeconds: number;
+  readTimeoutEnabled: boolean; readTimeoutSeconds: number;
+  writeTimeoutEnabled: boolean; writeTimeoutSeconds: number;
+  compression: boolean; autoConnect: boolean; socketEnabled: boolean; socketPath: string;
+  sessionLimitEnabled: boolean; sessionLimit: number; initialQueries: string;
+}
+export const defaultMysqlAdvanced: MysqlAdvanced = {
+  characterSet: "Auto", encoding: "65001 - [utf-8] Unicode (UTF-8)",
+  keepaliveEnabled: false, keepaliveSeconds: 240,
+  connectionTimeoutEnabled: true, connectionTimeoutSeconds: 30,
+  readTimeoutEnabled: false, readTimeoutSeconds: 30,
+  writeTimeoutEnabled: true, writeTimeoutSeconds: 30,
+  compression: false, autoConnect: false, socketEnabled: false,
+  socketPath: "/tmp/mysql.sock", sessionLimitEnabled: false, sessionLimit: 0,
+  initialQueries: "",
+};
 export interface Profile {
   id: string;
   name: string;
@@ -20,6 +39,7 @@ export interface Profile {
   path: string;
   remarks?: string;
   mysqlDatabases?: MysqlDatabaseList;
+  mysqlAdvanced?: MysqlAdvanced;
 }
 export interface DbObject {
   name: string;

@@ -56,10 +56,23 @@ pub async fn connect_configured(
             if !name.is_empty() {
                 options = options.database(name);
             }
-            sqlx::mysql::MySqlPoolOptions::new()
+            if profile.mysql_advanced.socket_enabled {
+                options = options.socket(&profile.mysql_advanced.socket_path);
+            }
+            if !["Auto", "None", ""].contains(&profile.mysql_advanced.character_set.as_str()) {
+                options = options.charset(&profile.mysql_advanced.character_set);
+            }
+            let mut pool = sqlx::mysql::MySqlPoolOptions::new()
                 .max_connections(1)
-                .acquire_timeout(std::time::Duration::from_secs(10))
-                .connect_with(options)
+                .acquire_timeout(std::time::Duration::from_secs(10));
+            if profile.mysql_advanced.connection_timeout_enabled
+                && profile.mysql_advanced.connection_timeout_seconds > 0
+            {
+                pool = pool.acquire_timeout(std::time::Duration::from_secs(
+                    profile.mysql_advanced.connection_timeout_seconds as u64,
+                ));
+            }
+            pool.connect_with(options)
                 .await
                 .map(Database::Mysql)
                 .map_err(|e| e.to_string())
@@ -561,7 +574,7 @@ mod tests {
 
     // Exercise catalog reads, typed query results, and transactional edits on an isolated local server.
     async fn verify_local_server(kind: &str, port_env: &str) {
-        let profile = Profile {
+        let mut profile = Profile {
             id: "test".into(),
             name: "Local test".into(),
             kind: kind.into(),
@@ -574,8 +587,13 @@ mod tests {
             database: "querydesk".into(),
             remarks: String::new(),
             mysql_databases: MysqlDatabaseList::default(),
+            mysql_advanced: MysqlAdvanced::default(),
             path: String::new(),
         };
+        if kind == "mysql" {
+            profile.mysql_advanced.character_set = "utf8mb4".into();
+            profile.mysql_advanced.connection_timeout_seconds = 12;
+        }
         let db = connect(&profile, "querydesk-test", None).await.unwrap();
         let schema = if kind == "postgres" {
             "public"
@@ -584,6 +602,10 @@ mod tests {
         };
         let databases = db.databases().await.unwrap();
         assert!(databases.contains(&profile.database), "{databases:?}");
+        if kind == "mysql" {
+            let results = db.query("SELECT @@character_set_client").await.unwrap();
+            assert_eq!(results[0].rows[0][0], "utf8mb4");
+        }
         db.query("DROP TABLE IF EXISTS qd_smoke; CREATE TABLE qd_smoke (id INTEGER PRIMARY KEY, label VARCHAR(80), amount DECIMAL(18,2)); INSERT INTO qd_smoke VALUES (1, 'first', 12345678901234.25), (2, 'second', NULL);").await.unwrap();
         assert!(db
             .objects()

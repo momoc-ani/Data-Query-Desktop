@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { AlertTriangle, Database, FolderOpen, X } from "lucide-react";
-import { call, drivers, type Kind, type Profile } from "./api";
+import { call, defaultMysqlAdvanced, drivers, type Kind, type Profile } from "./api";
 import type { Locale, Translate } from "./i18n";
 import { ConnectionUriDialog } from "./ConnectionUriDialog";
 import { ConnectionPicker, rememberConnectionKind } from "./ConnectionPicker";
 import { MysqlDatabases } from "./MysqlDatabases";
+import { MysqlAdvanced } from "./MysqlAdvanced";
 
 const defaults: Profile = {
   id: "",
@@ -17,6 +18,7 @@ const defaults: Profile = {
   database: "",
   path: "",
   remarks: "",
+  mysqlAdvanced: defaultMysqlAdvanced,
 };
 /** Build driver defaults shared by type selection and URI import. */
 function newProfile(kind: Kind): Profile {
@@ -97,7 +99,7 @@ function ConnectionForm({
   back,
 }: Props & { initialKind?: Kind; initialProfile?: Profile; back?: () => void }) {
   const [profile, setProfile] = useState(() => current ?? initialProfile ?? newProfile(initialKind));
-  const [section, setSection] = useState<"general" | "databases" | "remarks">("general");
+  const [section, setSection] = useState<"general" | "advanced" | "databases" | "remarks">("general");
   const [password, setPassword] = useState(currentPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -132,7 +134,7 @@ function ConnectionForm({
 
   /** Move keyboard focus between the implemented connection tabs. */
   function switchSection(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const sections = ["general", "databases", "remarks"] as const;
+    const sections = ["general", "advanced", "databases", "remarks"] as const;
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const offset = event.key === "ArrowLeft" ? -1 : 1;
@@ -216,7 +218,7 @@ function ConnectionForm({
   return (
     <div className="modal-backdrop">
       <form
-        className={`dialog ${mysql ? "mysql-connection-dialog" : ""}`}
+        className={`dialog ${mysql ? "mysql-connection-dialog" : ""} ${mysql && section === "advanced" ? "advanced-active" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="connection-title"
@@ -248,7 +250,7 @@ function ConnectionForm({
                 ["general", "General", "常规"], ["advanced", "Advanced", "高级"], ["databases", "Databases", "数据库"],
                 ["ssl", "SSL", "SSL"], ["ssh", "SSH", "SSH"], ["http", "HTTP", "HTTP"], ["remarks", "Remarks", "备注"],
               ].map(([key, english, chineseLabel]) => {
-                const available = ["general", "databases", "remarks"].includes(key);
+                const available = ["general", "advanced", "databases", "remarks"].includes(key);
                 return (
                   <button key={key} type="button" role="tab"
                     aria-selected={section === key}
@@ -378,6 +380,13 @@ function ConnectionForm({
           )}
         </div>
         </div>
+        {mysql && (
+          <div className="connection-form-body connection-advanced" id="mysql-advanced-panel"
+            role="tabpanel" aria-labelledby="mysql-advanced-tab" hidden={section !== "advanced"}>
+            <MysqlAdvanced value={profile.mysqlAdvanced} chinese={chinese} disabled={busy}
+              change={(value) => field("mysqlAdvanced", value)} />
+          </div>
+        )}
         {mysql && (
           <div className="connection-form-body connection-databases" id="mysql-databases-panel"
             role="tabpanel" aria-labelledby="mysql-databases-tab" hidden={section !== "databases"}>
