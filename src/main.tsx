@@ -43,7 +43,12 @@ import {
   type ConnectionOption,
   type Tab,
 } from "./WorkTabs";
-import { installDesktopMenu, type MenuAction } from "./desktopMenu";
+import {
+  installDesktopMenu,
+  type DesktopMenuController,
+  type DesktopMenuState,
+  type MenuAction,
+} from "./desktopMenu";
 import { PreferencesProvider, usePreferences } from "./preferences";
 import { Settings } from "./Settings";
 import "./style.css";
@@ -72,7 +77,7 @@ interface Catalog extends ConnectionOption {
 
 /** Render and coordinate the connections, object browser, and independent workspace tabs. */
 function App() {
-  const { prefs, set: setPreference } = usePreferences();
+  const { prefs } = usePreferences();
   const [locale, setLocale] = useState(initialLocale);
   const t = useMemo(() => translator(locale), [locale]);
   const [theme, setTheme] = useState<Theme>(() => {
@@ -126,6 +131,7 @@ function App() {
   const [settingsSection, setSettingsSection] = useState<"general" | "logging">("general");
   const [toolbarVisible, setToolbarVisible] = useState(true);
   const [statusVisible, setStatusVisible] = useState(true);
+  const [detailedInfoVisible, setDetailedInfoVisible] = useState(true);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
@@ -138,6 +144,7 @@ function App() {
   });
   const menuAction = useRef<(action: MenuAction) => void>(() => {});
   const menuQueue = useRef(Promise.resolve());
+  const desktopMenu = useRef<DesktopMenuController | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [objectSearch, setObjectSearch] = useState("");
   const [objectView, setObjectView] = useState<"list" | "cards">("list");
@@ -204,11 +211,20 @@ function App() {
   }, [favorites]);
   useEffect(() => {
     if (!isTauri()) return;
-    // Serialize locale changes so the last selection always controls the native menu.
+    // Install one localized menu and retain its controller for display-state updates.
     menuQueue.current = menuQueue.current
       .then(async () => {
-        await installDesktopMenu(locale, (action) =>
-          menuAction.current(action),
+        const menuState: DesktopMenuState = {
+          navigationVisible: side,
+          informationVisible: info,
+          statusVisible,
+          detailedInfoVisible,
+          toolbarVisible,
+        };
+        desktopMenu.current = await installDesktopMenu(
+          locale,
+          (action) => menuAction.current(action),
+          menuState,
         );
       })
       .catch((error: unknown) => {
@@ -216,6 +232,24 @@ function App() {
         setError(String(error));
       });
   }, [locale]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    const menuState: DesktopMenuState = {
+      navigationVisible: side,
+      informationVisible: info,
+      statusVisible,
+      detailedInfoVisible,
+      toolbarVisible,
+    };
+    // Apply native menu check marks in order when several view options change quickly.
+    menuQueue.current = menuQueue.current
+      .then(async () => desktopMenu.current?.update(menuState))
+      .catch((error: unknown) => {
+        console.error("[menu] state update failed", error);
+        setError(String(error));
+      });
+  }, [side, info, statusVisible, detailedInfoVisible, toolbarVisible]);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -566,8 +600,8 @@ function App() {
       case "history-log":
         openSettings("logging");
         break;
-      case "object-groups":
-        setPreference("showSchemas", !prefs.showSchemas);
+      case "detailed-info":
+        setDetailedInfoVisible((visible) => !visible);
         break;
       case "status-bar":
         setStatusVisible((visible) => !visible);
@@ -586,10 +620,6 @@ function App() {
         break;
       case "information":
         setInfo((shown) => !shown);
-        break;
-      case "details":
-        setObjectView("list");
-        setActive("");
         break;
       case "objects":
         setActive("");
@@ -1252,7 +1282,7 @@ function App() {
                     </small>
                   </div>
                 </div>
-                <dl>
+                <dl hidden={!detailedInfoVisible}>
                   <dt>{t("connection")}</dt>
                   <dd>{currentProfile.name}</dd>
                   <dt>{t("driver")}</dt>
@@ -1284,7 +1314,7 @@ function App() {
                       <dd>{object.schema}</dd>
                     </>
                   )}
-                </dl>
+                  </dl>
               </div>
             ) : (
               <div className="empty">{t("selectObject")}</div>

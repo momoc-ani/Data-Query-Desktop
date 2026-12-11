@@ -1,4 +1,4 @@
-import { Menu, Submenu, type MenuItemOptions } from "@tauri-apps/api/menu";
+import { CheckMenuItem, Menu, MenuItem, Submenu, type MenuItemOptions } from "@tauri-apps/api/menu";
 import type { Locale } from "./i18n";
 
 export type MenuAction =
@@ -14,17 +14,31 @@ export type MenuAction =
   | "queries"
   | "select-favorite"
   | "toggle-favorite"
-  | "details"
   | "history-log"
-  | "object-groups"
+  | "detailed-info"
   | "status-bar"
   | "toolbar";
 
-/** Install native menu operations in the same top-level order as the macOS reference. */
+/** Current display state represented by the native View menu. */
+export interface DesktopMenuState {
+  navigationVisible: boolean;
+  informationVisible: boolean;
+  statusVisible: boolean;
+  detailedInfoVisible: boolean;
+  toolbarVisible: boolean;
+}
+
+/** Update existing native menu items without rebuilding the menu resources. */
+export interface DesktopMenuController {
+  update(state: DesktopMenuState): Promise<void>;
+}
+
+/** Install localized native menus and return controls for live view-state updates. */
 export async function installDesktopMenu(
   locale: Locale,
   dispatch: (action: MenuAction) => void,
-) {
+  state: DesktopMenuState,
+): Promise<DesktopMenuController> {
   const mac = /Mac/.test(navigator.platform);
   const linux = /Linux/.test(navigator.platform);
   const label = (english: string, chinese: string) =>
@@ -41,6 +55,43 @@ export async function installDesktopMenu(
     action: () => dispatch(id),
   });
   const settings = command("settings", "Settings…", "设置…", "CmdOrCtrl+,");
+  /** Build a native check item that dispatches the same action as its workspace control. */
+  const checked = (
+    id: MenuAction,
+    english: string,
+    chinese: string,
+    isChecked: boolean,
+  ) => CheckMenuItem.new({
+    id,
+    text: label(english, chinese),
+    checked: isChecked,
+    action: () => dispatch(id),
+  });
+  const navigationPane = await checked(
+    "navigation", "Navigation Pane", "导航窗格", state.navigationVisible,
+  );
+  const informationPane = await checked(
+    "information", "Information Pane", "信息窗格", state.informationVisible,
+  );
+  const detailedInfo = await checked(
+    "detailed-info", "Detailed Info", "详细信息", state.detailedInfoVisible,
+  );
+  const statusBar = await checked(
+    "status-bar", "Status Bar", "状态栏", state.statusVisible,
+  );
+  const objectGroups = {
+    id: "object-groups",
+    text: label("Hide Object Groups", "隐藏对象组"),
+    enabled: false,
+  };
+  const toolbar = await MenuItem.new({
+    id: "toolbar",
+    text: label(
+      state.toolbarVisible ? "Hide Toolbar" : "Show Toolbar",
+      state.toolbarVisible ? "隐藏工具栏" : "显示工具栏",
+    ),
+    action: () => dispatch("toolbar"),
+  });
   const about = {
     item: { About: null },
     text: label("About QueryDesk", "关于 QueryDesk"),
@@ -136,25 +187,24 @@ export async function installDesktopMenu(
         items: [
           {
             text: label("Navigation Pane", "导航窗格"),
-            items: [command("navigation", "Show or Hide Navigation Pane", "显示或隐藏导航窗格")],
+            items: [navigationPane],
           },
           {
             text: label("Information Pane", "信息窗格"),
-            items: [command("information", "Show or Hide Information Pane", "显示或隐藏信息窗格")],
+            items: [informationPane],
           },
           separator,
-          command("details", "Detailed Info", "详细信息"),
+          detailedInfo,
           { id: "er-diagram", text: label("ER Diagram", "ER 图"), enabled: false },
           separator,
-          command("object-groups", "Hide Object Groups", "隐藏对象组"),
+          objectGroups,
           { id: "select-columns", text: label("Select Columns…", "选择列…"), enabled: false },
           separator,
           { id: "show-hidden-items", text: label("Show Hidden Items", "显示隐藏的项目"), enabled: false },
           { id: "show-config-files", text: label("Show Configuration Files", "显示表配置文件"), enabled: false },
           separator,
-          command("status-bar", "Show Status Bar", "显示状态栏"),
-          command("toolbar", "Hide Toolbar", "隐藏工具栏"),
-          { id: "focus-mode", text: label("Enter Focus Mode", "进入专注模式"), enabled: false },
+          statusBar,
+          toolbar,
           separator,
           ...(mac ? [{ item: "Fullscreen", text: label("Enter Full Screen", "进入全屏") } as const] : []),
         ],
@@ -194,7 +244,13 @@ export async function installDesktopMenu(
           { id: "data-sync", text: label("Data Synchronization…", "数据同步…"), enabled: false },
           { id: "structure-sync", text: label("Structure Synchronization…", "结构同步…"), enabled: false },
           { id: "command-line", text: label("Command Line Interface…", "命令列界面…"), enabled: false },
-          { text: label("Server Monitoring…", "服务器监控…"), enabled: false, items: [] },
+          {
+            text: label("Server Monitoring", "服务器监控"),
+            items: [
+              { id: "server-monitor", text: label("Monitor…", "监控…"), enabled: false },
+              { id: "server-processes", text: label("Processes…", "进程…"), enabled: false },
+            ],
+          },
           { id: "find-in-database", text: label("Find in Database or Schema…", "在数据库或模式中查找…"), enabled: false },
           separator,
           command("history-log", "History Log", "历史日志", "Shift+CmdOrCtrl+H"),
@@ -212,5 +268,21 @@ export async function installDesktopMenu(
     await helpMenu.setAsHelpMenuForNSApp();
   }
   await previous?.close();
-  return menu;
+  return {
+    /** Refresh native check marks and toolbar wording after a display option changes. */
+    async update(next: DesktopMenuState) {
+      await Promise.all([
+        navigationPane.setChecked(next.navigationVisible),
+        informationPane.setChecked(next.informationVisible),
+        detailedInfo.setChecked(next.detailedInfoVisible),
+        statusBar.setChecked(next.statusVisible),
+        toolbar.setText(
+          label(
+            next.toolbarVisible ? "Hide Toolbar" : "Show Toolbar",
+            next.toolbarVisible ? "隐藏工具栏" : "显示工具栏",
+          ),
+        ),
+      ]);
+    },
+  };
 }
