@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { Database, FolderOpen, X } from "lucide-react";
+import { AlertTriangle, Database, FolderOpen, X } from "lucide-react";
 import { call, drivers, type Kind, type Profile } from "./api";
 import type { Locale, Translate } from "./i18n";
 import { ConnectionPicker, rememberConnectionKind } from "./ConnectionPicker";
@@ -41,12 +41,15 @@ export function ConnectionDialog(props: Props) {
           setConfiguring(true);
         }}
       />
-      {configuring && kind && (
-        <ConnectionForm
-          {...props}
-          initialKind={kind}
-          back={() => setConfiguring(false)}
-        />
+      {kind && (
+        <div hidden={!configuring}>
+          <ConnectionForm
+            key={kind}
+            {...props}
+            initialKind={kind}
+            back={() => setConfiguring(false)}
+          />
+        </div>
       )}
     </>
   );
@@ -66,6 +69,7 @@ function ConnectionForm({
   const [profile, setProfile] = useState(() => current ?? {
     ...defaults,
     kind: initialKind,
+    host: initialKind === "mysql" ? "localhost" : defaults.host,
     port: initialKind === "mysql" ? 3306 : initialKind === "postgres" ? 5432 : 0,
     username: initialKind === "mysql" ? "root" : initialKind === "postgres" ? "postgres" : "",
   });
@@ -131,18 +135,21 @@ function ConnectionForm({
     }
   }
 
-  const valid =
-    profile.name.trim() &&
+  const canTest =
     (profile.kind === "sqlite"
       ? profile.path.trim()
       : profile.host.trim() &&
         profile.username.trim() &&
+        Number.isInteger(profile.port) &&
         profile.port > 0 &&
         profile.port <= 65535);
+  const valid = Boolean(profile.name.trim() && canTest);
+  const mysql = profile.kind === "mysql";
+  const chinese = locale === "zh-CN";
   return (
     <div className="modal-backdrop">
       <form
-        className="dialog"
+        className={`dialog ${mysql ? "mysql-connection-dialog" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="connection-title"
@@ -155,20 +162,53 @@ function ConnectionForm({
           <Database size={19} />
           <h2 id="connection-title">
             {t(current ? "editConnection" : "newConnection")}
+            {mysql && " (MySQL)"}
           </h2>
           <button
             type="button"
             className="icon-button"
             aria-label={t("close")}
+            disabled={busy}
             onClick={close}
           >
             <X size={16} />
           </button>
         </div>
+        {mysql && (
+          <>
+            <div className="connection-sections" role="tablist" aria-label={chinese ? "连接设置" : "Connection settings"}>
+              {[
+                ["General", "常规"], ["Advanced", "高级"], ["Databases", "数据库"],
+                ["SSL", "SSL"], ["SSH", "SSH"], ["HTTP", "HTTP"], ["Remarks", "备注"],
+              ].map(([english, chineseLabel], index) => (
+                <button
+                  key={english}
+                  type="button"
+                  role="tab"
+                  aria-selected={index === 0}
+                  aria-controls={index === 0 ? "mysql-general-panel" : undefined}
+                  id={index === 0 ? "mysql-general-tab" : undefined}
+                  disabled={index !== 0}
+                  title={index !== 0 ? (chinese ? "待实现" : "Not implemented yet") : undefined}
+                >
+                  {chinese ? chineseLabel : english}
+                </button>
+              ))}
+            </div>
+            <div className={`connection-diagram ${failed ? "failed" : ""}`} aria-hidden="true">
+              <div><Database size={36} strokeWidth={1.3} /><span>QueryDesk</span></div>
+              <span className="connection-line">{failed && <AlertTriangle size={14} />}</span>
+              <div><Database size={36} strokeWidth={1.3} /><span>{t("database")}</span></div>
+            </div>
+          </>
+        )}
+        <div className="connection-form-body" id={mysql ? "mysql-general-panel" : undefined}
+          role={mysql ? "tabpanel" : undefined} aria-labelledby={mysql ? "mysql-general-tab" : undefined}>
         <div className="form-grid">
-          <label htmlFor="driver">{t("driver")}</label>
+          <label htmlFor="driver" hidden={mysql}>{t("driver")}</label>
           <select
             id="driver"
+            hidden={mysql}
             disabled={Boolean(back)}
             value={profile.kind}
             onChange={(e) => {
@@ -193,7 +233,7 @@ function ConnectionForm({
               </option>
             ))}
           </select>
-          <label htmlFor="conn-name">{t("name")}</label>
+          <label htmlFor="conn-name">{mysql ? (chinese ? "连接名称" : "Connection Name") : t("name")}</label>
           <input
             id="conn-name"
             autoFocus
@@ -268,28 +308,32 @@ function ConnectionForm({
             </>
           )}
         </div>
+        </div>
         {message && (
-          <p className={failed ? "error" : "positive"} role="status">
-            {message}
-          </p>
+          <div className={`connection-message ${failed ? "error" : "positive"}`} role="status">
+            {failed && <AlertTriangle size={14} />}
+            <span>{failed && (chinese ? "测试或保存失败　" : "Test or save failed　")}{message}</span>
+            <button type="button" className="icon-button" aria-label={chinese ? "关闭消息" : "Dismiss message"}
+              onClick={() => { setMessage(""); setFailed(false); }}><X size={14} /></button>
+          </div>
         )}
         <div className="dialog-actions">
           <button
             type="button"
-            disabled={!valid || busy}
+            disabled={!canTest || busy}
             onClick={() => void submit(true)}
           >
             {t("test")}
           </button>
           <span />
-          {back && <button type="button" disabled={busy} onClick={back}>
-            {locale === "zh-CN" ? "上一步" : "Back"}
-          </button>}
-          <button type="button" onClick={close}>
+          <button type="button" disabled={busy} onClick={close}>
             {t("cancel")}
           </button>
+          {back && <button type="button" disabled={busy} onClick={back}>
+            {chinese ? "上一步" : "Back"}
+          </button>}
           <button className="primary" type="submit" disabled={!valid || busy}>
-            {t("save")}
+            {mysql ? (chinese ? "好" : "OK") : t("save")}
           </button>
         </div>
       </form>

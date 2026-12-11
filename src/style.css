@@ -895,3 +895,113 @@ input::placeholder {
 .object-card.selected {
   background: var(--selected);
 }
+
+.mysql-connection-dialog {
+  width: min(900px, 95vw);
+  height: min(700px, 94vh);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.mysql-connection-dialog .dialog-title {
+  padding: 14px 20px 8px;
+  margin: 0;
+}
+.mysql-connection-dialog .dialog-title h2 {
+  font-size: 13px;
+  text-align: center;
+}
+.connection-sections {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 12px 9px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.connection-sections button {
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.connection-sections [aria-selected="true"] {
+  background: var(--accent);
+  color: white;
+}
+.connection-diagram {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  padding: 34px 0 28px;
+}
+.connection-diagram > div {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.connection-diagram svg {
+  color: var(--muted);
+}
+.connection-line {
+  width: 112px;
+  border-top: 1px solid var(--border);
+  position: relative;
+  margin-bottom: 23px;
+}
+.connection-diagram.failed .connection-line {
+  border-color: #dc4444;
+}
+.connection-line > svg {
+  position: absolute;
+  left: calc(50% - 7px);
+  top: -7px;
+  color: #dc4444;
+  background: var(--bg);
+}
+.mysql-connection-dialog .connection-form-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 20px 20px;
+}
+.mysql-connection-dialog .form-grid {
+  width: min(510px, 100%);
+  margin: 0 auto;
+  grid-template-columns: minmax(100px, 190px) minmax(0, 300px);
+  gap: 8px;
+}
+.mysql-connection-dialog .form-grid label {
+  text-align: right;
+}
+.mysql-connection-dialog #conn-port {
+  width: 82px;
+  max-width: 100%;
+}
+.connection-message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  max-height: 100px;
+  overflow: auto;
+}
+.connection-message > span {
+  flex: 1;
+}
+.mysql-connection-dialog .dialog-actions {
+  border-top: 1px solid var(--border);
+  padding: 10px 20px;
+  margin: 0;
+}
+.mysql-connection-dialog .connection-message.error {
+  background: color-mix(in srgb, var(--error) 10%, var(--bg));
+}
+.mysql-connection-dialog .connection-message.positive {
+  background: color-mix(in srgb, var(--positive) 10%, var(--bg));
+}
