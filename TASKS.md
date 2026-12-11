@@ -96,7 +96,7 @@ QueryDesk 接通自定义列表开关、名称编辑、添加、移除和刷新�
 
 macOS 原生实测读取隔离 MySQL 列表、手动添加、刷新、保存至连接文件、连接时筛选数据库和同时自动打开 querydesk／querydesk_extra。默认 Rust 测试 6 项通过、2 项按原配置跳过，另单独运行隔离 MySQL 实库回归通过。前端构建、Rust 格式检查、macOS 调试包构建通过。Windows／Linux 原生交互及 PostgreSQL 实库本轮未验证。当前列表使用统一数据库图标，原版手工条目的图标细节仍待对齐。Vite 主包仍有超过 500 kB 的提示。
 
-验证记录保留两项异常。首次启动原生应用出现空白窗口，重新启动后恢复，原因待查。一次坐标操作误触已有连接并出现认证失败提示，后续改用控件定位。原版与 QueryDesk 中的本轮临时连接已清理，隔离测试容器在验收后移除，Docker 本轮已启动。
+原生界面最初无法通过辅助功能树和窗口截图查看；增加 WebView 页面加载诊断并显式激活窗口后，确认页面完成加载且根节点正常渲染，之后成功完成原生验收。早先看到的“空白窗口”结论不成立，首次窗口未能读取的具体原因仍不明。一次坐标操作曾误触已有连接并显示认证失败提示；之后改用控件定位，未复现。原版与 QueryDesk 的临时连接已清理，隔离测试容器已移除。
 
 ### QueryDesk MySQL 高级页首轮接入
 
@@ -105,10 +105,12 @@ macOS 原生实测读取隔离 MySQL 列表、手动添加、刷新、保存至�
 初始查询提供独立多行编辑窗口，Apply 更新草稿，Cancel 和 Esc 不修改已应用文本。**本轮不在数据库连接时执行初始 SQL**，因为记录中的原版实测尚未确认执行时序。Compatibility、设置目录和 Legacy 驱动仍标为待实现。SQLx 本轮已接入 MySQL Socket、字符集及启用时的连接池获取超时；其他高级选项目前完成 UI 和连接配置持久化，运行时映射尚未完成，不能当成已生效功能使用。
 
 - [英文深色高级页截图](docs/screenshots/querydesk-mysql-advanced-en-dark.png)
+- [macOS 原生高级页](docs/screenshots/querydesk-mysql-advanced-native-macos.png)
+- [macOS 原生初始查询编辑窗口](docs/screenshots/querydesk-mysql-initial-queries-native-macos.png)
 - [中文初始查询编辑窗口](docs/screenshots/querydesk-mysql-initial-queries-zh.png)
 - [英文深色初始查询编辑窗口](docs/screenshots/querydesk-mysql-initial-queries-en-dark.png)
 
-浏览器模拟验证默认值、页签键盘导航、Auto／None／utf8mb4 字符集联动、值禁用与保留、timeout、Socket、压缩、自动连接、会话限制、初始查询 Apply／Cancel／Esc 和中英文深色窗口尺寸；Rust 旧 Profile 默认值及高级字段序列化回归通过。隔离 MySQL 回归通过，包含 `utf8mb4` 连接协商检查。macOS 原生高级页、Socket、跨平台字符集与连接超时实效仍待验证。
+浏览器模拟验证默认值、页签键盘导航、Auto／None／utf8mb4 字符集联动、值禁用与保留、timeout、Socket、压缩、自动连接、会话限制、初始查询 Apply／Cancel／Esc 和中英文深色窗口尺寸；Rust 旧 Profile 默认值及高级字段序列化回归通过。隔离 MySQL 回归通过，包含 `utf8mb4` 连接协商检查。macOS 原生高级页、初始查询编辑、应用、Profile 保存及本地 JSON 回读已通过；隔离 MySQL 字符集握手回归通过。Socket 连接和超时边界、Windows/Linux 原生体验仍待验证。
 
 ### QueryDesk MySQL URI 编辑
 
@@ -238,4 +240,4 @@ macOS 原生实测读取隔离 MySQL 列表、手动添加、刷新、保存至�
 | 2026-12-11 | 接入类型选择页 URI 新建 | 复用 MySQL URI 编辑逻辑，验证应用、取消、重复导入、草稿和三驱动切换，保存三张 UI 截图，macOS 打包通过。 |
 | 2026-12-11 | 接入 MySQL 备注页 | 对照原版留存截图实现多行编辑及保存，验证旧数据兼容、取消／清空、重开、上一步草稿和 URI 保留。保存中英截图，默认 Rust 测试 6 项通过、2 项跳过，前端与 macOS 打包通过。 |
 | 2026-12-11 | 接入 MySQL 数据库页 | 实测原版读取、刷新追加及多库自动打开，补拍四张参考图。接通自定义列表编辑、保存、筛选及自动打开，保存三张实现截图。默认 Rust 测试 6 项和单独 MySQL 实库回归通过，浏览器回归及 macOS 打包通过。原生首次空白窗口与误触认证失败已记录。 |
-| 2026-12-11 | 高级页首轮接入 | 保存 Navicat 高级设置和初始查询草稿，初始 SQL 暂不自动执行。字符集、Socket 及连接获取超时接入 SQLx；其他高级参数运行时映射待实现。浏览器回归、Rust 模型测试、隔离 MySQL 字符集握手回归、前端构建、macOS 打包及格式检查通过。macOS 新包启动后本轮出现空白窗口两次，原生高级页操作未完成；原因未确定。 |
+| 2026-12-11 | 高级页首轮接入 | 保存 Navicat 高级设置和初始查询草稿，初始 SQL 暂不自动执行。字符集、Socket 及连接获取超时接入 SQLx；其他高级参数运行时映射待实现。浏览器回归、Rust 模型测试、隔离 MySQL 字符集握手回归、前端构建、macOS 打包及格式检查通过。曾遇到原生窗口辅助功能／截图读取异常；加 WebView 页面加载与 DOM 摘要日志、显式激活窗口后确认已正常渲染，并完成原生高级页与 Profile 落盘回归。 |

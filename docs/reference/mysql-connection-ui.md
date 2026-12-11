@@ -147,3 +147,10 @@ HTTP 隧道和认证均开启，用户名、密码、Base64 开关及代理入�
 - HTTP 代理配置窗口，本轮点击入口后未观察到窗口打开。
 - 本地 MySQL 连接测试成功提示，以及自动打开后的工作台窗口截图。数据库列表刷新成功及自动打开配置已在上方留图，实际打开行为已通过原生导航树和会话数核对。
 - Windows、Linux 的对应窗口。
+
+## QueryDesk macOS 原生高级页验收
+
+- [QueryDesk 原生 Advanced 页](../screenshots/querydesk-mysql-advanced-native-macos.png)
+- [QueryDesk 原生初始查询编辑窗口](../screenshots/querydesk-mysql-initial-queries-native-macos.png)
+
+在 macOS 调试包中打开 MySQL 新建连接，验证页签切换、高级页默认值、多行初始查询编辑与 Apply。将草稿保存在本地临时测试连接中，读取应用数据目录中的连接配置确认 `mysqlAdvanced.initialQueries` 含两行 SQL，随后删除该临时连接。没有连接真实 MySQL、Navicat 连接或任何生产数据库。WebView 页面加载诊断记录 `readyState=complete`，`#root` 有 1 个子节点且 React 标记长度非零；此前“空白窗口”判断是原生窗口未能通过当时的捕获路径观察，不是页面空白。首次捕获受阻的具体原因未知。

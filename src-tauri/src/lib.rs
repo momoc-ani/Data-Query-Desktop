@@ -541,6 +541,15 @@ async fn ask_ai(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .on_page_load(|webview, payload| {
+            eprintln!("[webview] event={:?} url={}", payload.event(), payload.url());
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                let _ = webview.eval_with_callback(
+                    "JSON.stringify({readyState:document.readyState,title:document.title,rootChildren:document.querySelector('#root')?.childElementCount ?? -1,rootHtmlLength:document.querySelector('#root')?.innerHTML.length ?? -1})",
+                    |summary| eprintln!("[webview] document={summary}"),
+                ).map_err(|error| eprintln!("[webview] document inspection failed: {error}"));
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let directory = app.path().app_data_dir()?;
