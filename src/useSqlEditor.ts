@@ -79,8 +79,8 @@ export function useSqlEditor(
         EditorView.theme(
           {
             "&": {
-              backgroundColor: "var(--bg)",
-              color: "var(--text)",
+              backgroundColor: prefs.backgroundColor || "var(--bg)",
+              color: prefs.commonColor || "var(--text)",
               fontSize: `${prefs.editorFontSize}px`,
             },
             ".cm-scroller": {
@@ -96,7 +96,9 @@ export function useSqlEditor(
             ".cm-activeLine, .cm-activeLineGutter": {
               backgroundColor: "var(--stripe)",
             },
-            ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--text)" },
+            ".cm-cursor, .cm-dropCursor": {
+              borderLeftColor: prefs.commonColor || "var(--text)",
+            },
             "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
               backgroundColor: "var(--selected)",
             },

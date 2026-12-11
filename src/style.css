@@ -684,6 +684,7 @@ input::placeholder {
 }
 .color-settings {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 .color-settings label {

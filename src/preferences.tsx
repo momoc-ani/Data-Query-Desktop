@@ -37,6 +37,8 @@ export const defaults = {
   editorDefaultFont: true,
   editorFont: "Menlo, Consolas, monospace",
   editorFontSize: 12,
+  commonColor: "",
+  backgroundColor: "",
   keywordColor: "#367fc5",
   commentColor: "#798477",
   stringColor: "#b35069",

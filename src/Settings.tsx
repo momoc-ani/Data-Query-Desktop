@@ -65,6 +65,8 @@ const keys: Record<Section, (keyof Preferences)[]> = {
     "editorDefaultFont",
     "editorFont",
     "editorFontSize",
+    "commonColor",
+    "backgroundColor",
     "keywordColor",
     "commentColor",
     "stringColor",
@@ -480,27 +482,44 @@ export function Settings({ locale, language, theme, dark, setTheme, close }: Pro
               </div>
               <div className="settings-row">
                 <div>{l("Syntax Colors", "语法颜色")}</div>
-                <div className="color-settings">
-                  {(
-                    [
-                      "keywordColor",
-                      "commentColor",
-                      "stringColor",
-                      "numberColor",
-                    ] as const
-                  ).map((key, i) => (
-                    <label key={key}>
-                      {l(
-                        ["Keyword", "Comment", "String", "Number"][i],
-                        ["关键字", "注释", "字符串", "数字"][i],
-                      )}
-                      <input
-                        type="color"
-                        value={prefs[key]}
-                        onChange={(event) => set(key, event.target.value)}
-                      />
-                    </label>
-                  ))}
+                <div>
+                  <div className="color-settings">
+                    {(
+                      [
+                        [
+                          "commonColor",
+                          "Common",
+                          "普通文本",
+                          dark ? "#e7e9ef" : "#24262b",
+                        ],
+                        ["keywordColor", "Keyword", "关键字", ""],
+                        ["commentColor", "Comment", "注释", ""],
+                        ["stringColor", "String", "字符串", ""],
+                        ["numberColor", "Number", "数字", ""],
+                        [
+                          "backgroundColor",
+                          "Background",
+                          "背景",
+                          dark ? "#25272c" : "#ffffff",
+                        ],
+                      ] as const
+                    ).map(([key, en, zh, fallback]) => (
+                      <label key={key}>
+                        {l(en, zh)}
+                        <input
+                          type="color"
+                          value={prefs[key] || fallback}
+                          onChange={(event) => set(key, event.target.value)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <p>
+                    {l(
+                      "Common text and background follow appearance until customized. Restore defaults to follow appearance again.",
+                      "普通文本和背景默认跟随外观。选色后使用自定义颜色，恢复默认值后重新跟随外观。",
+                    )}
+                  </p>
                 </div>
               </div>
               <div className="settings-row">
