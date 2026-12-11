@@ -1276,6 +1276,7 @@ function App() {
       {dialog && (
         <ConnectionDialog
           t={t}
+          locale={locale}
           current={dialog.profile}
           currentPassword={passwords[dialog.profile?.id ?? ""] ?? ""}
           close={() => setDialog(undefined)}

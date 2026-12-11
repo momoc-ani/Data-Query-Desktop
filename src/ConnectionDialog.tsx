@@ -2,7 +2,8 @@ import { useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { Database, FolderOpen, X } from "lucide-react";
 import { call, drivers, type Kind, type Profile } from "./api";
-import type { Translate } from "./i18n";
+import type { Locale, Translate } from "./i18n";
+import { ConnectionPicker, rememberConnectionKind } from "./ConnectionPicker";
 
 const defaults: Profile = {
   id: "",
@@ -16,21 +17,58 @@ const defaults: Profile = {
 };
 interface Props {
   t: Translate;
+  locale: Locale;
   current?: Profile;
   currentPassword: string;
   close: () => void;
   saved: (profile: Profile, password: string) => Promise<void>;
 }
 
+/** Route new connections through the type picker and edit existing profiles directly. */
+export function ConnectionDialog(props: Props) {
+  const [kind, selectKind] = useState<Kind>();
+  const [configuring, setConfiguring] = useState(false);
+  if (props.current) return <ConnectionForm {...props} />;
+  return (
+    <>
+      <ConnectionPicker
+        t={props.t}
+        locale={props.locale}
+        close={props.close}
+        hidden={configuring}
+        next={(selected) => {
+          selectKind(selected);
+          setConfiguring(true);
+        }}
+      />
+      {configuring && kind && (
+        <ConnectionForm
+          {...props}
+          initialKind={kind}
+          back={() => setConfiguring(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /** Let the user create or edit a connection and verify the supplied settings. */
-export function ConnectionDialog({
+function ConnectionForm({
   t,
+  locale,
   current,
   currentPassword,
   close,
   saved,
-}: Props) {
-  const [profile, setProfile] = useState(current ?? defaults);
+  initialKind = "sqlite",
+  back,
+}: Props & { initialKind?: Kind; back?: () => void }) {
+  const [profile, setProfile] = useState(() => current ?? {
+    ...defaults,
+    kind: initialKind,
+    port: initialKind === "mysql" ? 3306 : initialKind === "postgres" ? 5432 : 0,
+    username: initialKind === "mysql" ? "root" : initialKind === "postgres" ? "postgres" : "",
+  });
   const [password, setPassword] = useState(currentPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,6 +120,7 @@ export function ConnectionDialog({
           await call<Profile>("save_profile", { profile: next }),
           password,
         );
+        if (!current) rememberConnectionKind(next.kind);
         close();
       }
     } catch (error) {
@@ -109,7 +148,7 @@ export function ConnectionDialog({
         aria-labelledby="connection-title"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) void submit(false);
+          if (valid && !busy) void submit(false);
         }}
       >
         <div className="dialog-title">
@@ -130,6 +169,7 @@ export function ConnectionDialog({
           <label htmlFor="driver">{t("driver")}</label>
           <select
             id="driver"
+            disabled={Boolean(back)}
             value={profile.kind}
             onChange={(e) => {
               const kind = e.target.value as Kind;
@@ -242,6 +282,9 @@ export function ConnectionDialog({
             {t("test")}
           </button>
           <span />
+          {back && <button type="button" disabled={busy} onClick={back}>
+            {locale === "zh-CN" ? "上一步" : "Back"}
+          </button>}
           <button type="button" onClick={close}>
             {t("cancel")}
           </button>
