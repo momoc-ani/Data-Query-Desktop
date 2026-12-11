@@ -62,16 +62,23 @@
 
 ### MySQL 配置页原版核对
 
-![Navicat 新建 MySQL 连接常规页](docs/reference/navicat-mysql-connection.png)
+2026-12-11 在用户打开的第二个 macOS 实例（Navicat Premium 18.0.6）中进入 MySQL 新建连接，逐个切换七个页签。用户补充的英文截图记录了默认界面，[中文常规页截图](docs/reference/navicat-mysql-connection.png)用于核对中文文案。
 
-| 状态 | 核对内容 |
-| --- | --- |
-| 截图已确认 | 新建 MySQL 连接窗口顶部依次为「常规」「高级」「数据库」「SSL」「SSH」「HTTP」「备注」。「常规」页的连接名称和密码为空，主机为 `localhost`，端口为 `3306`，用户名为 `root`，「保存密码」默认勾选。 |
-| 截图已确认 | 底部左侧依次显示一个图标按钮、「URI」「测试连接」，右侧为「取消」「上一步」「好」。左侧图标按钮用途待实测。 |
-| 原版待实测 | 在第二个 Navicat 试用实例中逐页操作，记录每个字段、默认值、选项联动、启停条件和输入校验。走通 URI、上一步、取消、测试失败与成功、保存和重新编辑流程。连接测试只用隔离的本地 MySQL。 |
-| 当前进度 | 2026-12-11 检查时，运行中的 Navicat 为 17.3.8。已找到 18 系列试用安装镜像，系统显示许可协议后取消挂载。本轮仅新增截图及核对清单，等试用实例可用后再核对配置行为。 |
+| 页签 | 默认状态与控件 | 原版参考 |
+| --- | --- | --- |
+| 常规 | 名称和密码为空，主机 `localhost`，端口 `3306`，用户名 `root`，保存密码默认勾选。 | [General](docs/reference/navicat-mysql-general.png) |
+| 高级 | 驱动版本 `Default`、字符集 `Auto`。连接超时和写超时默认启用，均为 30 秒。保活 240 秒、读超时 30 秒、会话上限 0 默认关闭。压缩、自动连接、Socket 默认关闭，Socket 显示 `/tmp/mysql.sock`。另有设置目录、初始查询和 Compatibility。 | [Advanced](docs/reference/navicat-mysql-advanced.png) |
+| 数据库 | 自定义列表默认关闭。列表有名称、自动打开两列，下方有添加、移除和刷新。 | [Databases](docs/reference/navicat-mysql-databases.png) |
+| SSL | 默认关闭。包含客户端认证、客户端密钥和证书、CA 证书、CA 校验及指定密码套件。 | [SSL](docs/reference/navicat-mysql-ssl.png) |
+| SSH | 默认关闭，端口 `22`，认证方式 `Password`，保存密码默认勾选。实测开启后，连接示意图增加 SSH Server，SSH 主机、端口、用户名、认证方式和密码可编辑。 | [SSH](docs/reference/navicat-mysql-ssh.png) |
+| HTTP | 默认关闭。包含隧道 URL、认证、Base64 编码、代理设置及导出隧道脚本。实测开启 SSH 后，HTTP 隧道开关不可用，原版提示两种隧道只能选一种。 | [HTTP](docs/reference/navicat-mysql-http.png) |
+| 备注 | 多行文本框，原版提示改动将应用于所有连接配置档。 | [Remarks](docs/reference/navicat-mysql-remarks.png) |
 
-其他连接类型和工具功能也在对应试用实例中操作并确认流程后再实施。
+底部左侧图标的原生控件名称为「Hide or show the Connection Profile」，后面依次为 URI、测试连接。右侧为取消、上一步、确定。
+
+待实测：配置档面板、URI 读写与取消、高级选项子窗口、数据库列表增删与自动打开、SSL 各开关联动、SSH 认证类型、HTTP 代理，以及输入校验、返回保留、保存后重新编辑和成功／失败连接提示。涉及连接的操作使用隔离的本地 MySQL。
+
+其他连接类型和工具功能也在试用实例中操作并确认流程后再实施。
 
 ## F18 连接根节点与对象工作台验收项
 
