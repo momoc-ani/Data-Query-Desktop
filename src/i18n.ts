@@ -101,6 +101,12 @@ const en = {
   databaseHint: "Optional for MySQL, defaults to postgres for PostgreSQL",
   connectionNeeded: "Connect to a database first",
   connectionSettings: "Connection settings",
+  newObjectPlanned: "New object (planned)",
+  deleteObjectPlanned: "Delete object (planned)",
+  importPlanned: "Import (planned)",
+  exportPlanned: "Export (planned)",
+  databaseCount: "Databases",
+  databaseCountStatus: "{count} databases",
   noKey: "This object is read-only in the grid.",
 };
 type Key = keyof typeof en;
@@ -206,6 +212,12 @@ const zh: Record<Key, string> = {
   databaseHint: "MySQL 可不填，PostgreSQL 默认为 postgres",
   connectionNeeded: "请先连接数据库",
   connectionSettings: "连接设置",
+  newObjectPlanned: "新建对象（计划中）",
+  deleteObjectPlanned: "删除对象（计划中）",
+  importPlanned: "导入（计划中）",
+  exportPlanned: "导出（计划中）",
+  databaseCount: "数据库数量",
+  databaseCountStatus: "已加载 {count} 个数据库",
   noKey: "此对象在表格中只能查看。",
 };
 export type Locale = "zh-CN" | "en";

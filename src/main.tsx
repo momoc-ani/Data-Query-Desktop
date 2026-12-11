@@ -6,6 +6,8 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import {
   Bot,
   ChartNoAxesColumn,
+  Download,
+  Upload,
   ChevronDown,
   ChevronRight,
   Database,
@@ -110,6 +112,11 @@ function App() {
   const [treeFields, setTreeFields] = useState<Record<string, string[]>>({});
   const [active, setActive] = useState("");
   const [dialog, setDialog] = useState<{ profile?: Profile }>();
+  const [connectionMenu, setConnectionMenu] = useState<{
+    profile: Profile;
+    x: number;
+    y: number;
+  }>();
   const [side, setSide] = useState(true);
   const [info, setInfo] = useState(true);
   const [settings, setSettings] = useState(false);
@@ -344,11 +351,16 @@ function App() {
   /** Select a profile in the browser without connecting to a server. */
   function selectProfile(profile: Profile) {
     setProfileId(profile.id);
-    setSessionId(
-      Object.values(catalogs).find((c) => c.profile === profile.id)?.id ?? "",
-    );
+    setSessionId("");
     setObject(undefined);
     setActive("");
+    setSection("tables");
+  }
+
+  /** Open the connection root context menu at the pointer location. */
+  function showConnectionMenu(event: React.MouseEvent, profile: Profile) {
+    event.preventDefault();
+    setConnectionMenu({ profile, x: event.clientX, y: event.clientY });
   }
 
   /** Refresh the visible database catalog. */
@@ -667,6 +679,7 @@ function App() {
                   <div key={p.id}>
                     <div
                       className={`tree-row ${p.id === profileId && !sessionId ? "selected" : ""}`}
+                      onContextMenu={(event) => showConnectionMenu(event, p)}
                     >
                       <button
                         className="disclosure"
@@ -928,53 +941,65 @@ function App() {
             </button>
           </div>
           <section className="workspace" hidden={!!active}>
-            <div className="action-bar">
+            <div className="action-bar object-toolbar">
               <button
-                disabled={!currentProfile || busy}
-                onClick={() =>
-                  currentProfile &&
-                  void perform(() =>
-                    groups[currentProfile.id]
-                      ? disconnect(currentProfile)
-                      : connect(currentProfile),
-                  )
-                }
+                className="icon-button"
+                title={t("open")}
+                aria-label={t("open")}
+                disabled={!catalog || !object || busy}
+                onClick={() => object && openTable(object)}
               >
-                {currentProfile && groups[currentProfile.id] ? (
-                  <Unplug size={15} />
-                ) : (
-                  <Plug size={15} />
-                )}{" "}
-                {t(
-                  currentProfile && groups[currentProfile.id]
-                    ? "disconnect"
-                    : "connect",
-                )}
+                <FileText size={15} />
               </button>
               <button
-                disabled={!currentProfile || busy}
-                onClick={() => setDialog({ profile: currentProfile })}
+                className="icon-button"
+                title={t("structure")}
+                aria-label={t("structure")}
+                disabled={!catalog || !object || busy}
+                onClick={() => object && openTable(object, sessionId, "structure")}
               >
                 <Settings2 size={15} />
-                {t("edit")}
               </button>
               <button
-                disabled={!currentProfile || busy}
                 className="icon-button"
-                title={t("remove")}
-                onClick={() =>
-                  currentProfile &&
-                  void perform(() => removeProfile(currentProfile))
-                }
+                title={t("newObjectPlanned")}
+                aria-label={t("newObjectPlanned")}
+                disabled
+              >
+                <FilePlus2 size={15} />
+              </button>
+              <button
+                className="icon-button"
+                title={t("deleteObjectPlanned")}
+                aria-label={t("deleteObjectPlanned")}
+                disabled
               >
                 <X size={15} />
               </button>
               <button
+                className="icon-button"
+                title={t("importPlanned")}
+                aria-label={t("importPlanned")}
+                disabled
+              >
+                <Upload size={15} />
+              </button>
+              <button
+                className="icon-button"
+                title={t("exportPlanned")}
+                aria-label={t("exportPlanned")}
+                disabled
+              >
+                <Download size={15} />
+              </button>
+              <button
+                className="icon-button"
+                title={t("refresh")}
+                aria-label={t("refresh")}
                 disabled={!catalog || busy}
                 onClick={() => void perform(refresh)}
               >
                 <RefreshCw size={15} />
-                {t("refresh")}
               </button>
               <span className="toolbar-spacer" />
               <label className="search object-search">
@@ -1021,7 +1046,8 @@ function App() {
                   <div className="empty">{t("noQueries")}</div>
                 )}
               </div>
-            ) : catalog ? (
+            ) : catalog ||
+            (currentProfile && !sessionId && groups[currentProfile.id]) ? (
               <div className="grid-scroll">
                 <table className="grid object-grid">
                   <thead>
@@ -1033,7 +1059,8 @@ function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleObjects.map((o) => (
+                    {catalog &&
+                      visibleObjects.map((o) => (
                       <tr
                         key={`${o.schema}.${o.name}`}
                         className={
@@ -1078,7 +1105,7 @@ function App() {
                     ))}
                   </tbody>
                 </table>
-                {!visibleObjects.length && (
+                {catalog && !visibleObjects.length && (
                   <div className="empty">{t("noObjects")}</div>
                 )}
               </div>
@@ -1197,7 +1224,13 @@ function App() {
             ? t("busy")
             : error
               ? `${t("error")} · ${error}`
-              : status || t("ready")}
+              : status ||
+                (currentProfile && !sessionId && groups[currentProfile.id]
+                  ? t("databaseCountStatus").replace(
+                      "{count}",
+                      String(groups[currentProfile.id].databases.length),
+                    )
+                  : t("ready"))}
         </span>
         {error && (
           <button onClick={() => setError("")} aria-label={t("clear")}>
