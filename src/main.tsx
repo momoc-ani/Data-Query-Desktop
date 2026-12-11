@@ -1210,6 +1210,7 @@ function App() {
           locale={locale}
           language={setLocale}
           theme={theme}
+          dark={dark}
           setTheme={setTheme}
           close={() => setSettings(false)}
         />

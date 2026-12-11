@@ -1,4 +1,6 @@
 import { useState } from "react";
+import CodeMirror from "@uiw/react-codemirror";
+import { useSqlEditor } from "./useSqlEditor";
 import {
   Bot,
   Braces,
@@ -89,16 +91,21 @@ interface Props {
   locale: Locale;
   language: (locale: Locale) => void;
   theme: string;
+  dark: boolean;
   setTheme: (theme: "system" | "light" | "dark") => void;
   close: () => void;
 }
 
 /** Display each settings category with working controls and explicit dependency status. */
-export function Settings({ locale, language, theme, setTheme, close }: Props) {
+export function Settings({ locale, language, theme, dark, setTheme, close }: Props) {
   const { prefs, set, reset } = usePreferences();
   const [section, selectSection] = useState<Section>("general");
   const [message, setMessage] = useState("");
   const [log, setLog] = useState("");
+  const [preview, setPreview] = useState(
+    "/* SQL Editor Preview · 编辑器预览 */\nSELECT p.name, COUNT(*) AS total, 42 AS sample\nFROM projects AS p\nWHERE p.status = 'active'\nGROUP BY p.name\nORDER BY total DESC;",
+  );
+  const sqlEditor = useSqlEditor(preview, prefs, dark);
   const l = (en: string, zh: string) => (locale === "zh-CN" ? zh : en);
   const pending = l("Planned", "待实现");
 
@@ -494,6 +501,21 @@ export function Settings({ locale, language, theme, setTheme, close }: Props) {
                       />
                     </label>
                   ))}
+                </div>
+              </div>
+              <div className="settings-row">
+                <div>{l("SQL Preview", "SQL 预览")}</div>
+                <div className="settings-sql-preview">
+                  <CodeMirror
+                    aria-label={l("SQL editor preview", "SQL 编辑器预览")}
+                    value={preview}
+                    extensions={sqlEditor.extensions}
+                    basicSetup={sqlEditor.basicSetup}
+                    indentWithTab={false}
+                    theme="none"
+                    height="180px"
+                    onChange={setPreview}
+                  />
                 </div>
               </div>
             </>

@@ -750,3 +750,10 @@ input::placeholder {
   overflow: auto;
   width: 100%;
 }
+
+.settings-sql-preview {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}

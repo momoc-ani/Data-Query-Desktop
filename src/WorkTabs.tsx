@@ -1,23 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
-import {
-  MySQL,
-  PostgreSQL,
-  SQLite,
-  sql as sqlExtension,
-} from "@codemirror/lang-sql";
 import { useRef } from "react";
-import { EditorState } from "@codemirror/state";
-import { EditorView, keymap, hoverTooltip } from "@codemirror/view";
-import {
-  indentUnit,
-  HighlightStyle,
-  syntaxHighlighting,
-} from "@codemirror/language";
-import { indentMore, insertTab } from "@codemirror/commands";
-import { autocompletion } from "@codemirror/autocomplete";
-import { tags } from "@lezer/highlight";
+import { hoverTooltip } from "@codemirror/view";
 import { usePreferences } from "./preferences";
+import { useSqlEditor } from "./useSqlEditor";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import {
   ChevronLeft,
@@ -63,7 +49,6 @@ export interface TableTab {
   mode: "data" | "structure";
 }
 export type Tab = QueryTab | TableTab;
-const dialects = { sqlite: SQLite, mysql: MySQL, postgres: PostgreSQL };
 
 /** Display arbitrary SQL results and optionally expose editable grid cells. */
 export function DataGrid({
@@ -220,48 +205,11 @@ export function QueryWorkspace({
   const [naming, setNaming] = useState(false);
   const [draftName, setDraftName] = useState("");
   const connection = connections.find((c) => c.id === tab.session);
+  const sqlEditor = useSqlEditor(tab.sql, prefs, dark, connection);
   const extensions = useMemo(() => {
-    const large = new Blob([tab.sql]).size > prefs.maxSqlMB * 1024 * 1024;
     return [
-      sqlExtension({
-        dialect: dialects[connection?.kind ?? "sqlite"],
-        schema: Object.fromEntries(
-          (connection?.objects ?? []).map((o) => [o.name, []]),
-        ),
-      }),
-      EditorState.tabSize.of(prefs.tabWidth),
-      indentUnit.of(prefs.spaces ? " ".repeat(prefs.tabWidth) : "\t"),
-      keymap.of([{ key: "Tab", run: prefs.spaces ? indentMore : insertTab }]),
-      ...(prefs.completion && !large
-        ? [
-            autocompletion({
-              activateOnTyping: prefs.autoCompletion,
-              selectOnOpen: prefs.selectFirst,
-            }),
-          ]
-        : []),
-      ...(prefs.wordWrap ? [EditorView.lineWrapping] : []),
-      ...(prefs.highlighting && !large
-        ? [
-            syntaxHighlighting(
-              HighlightStyle.define([
-                { tag: tags.keyword, color: prefs.keywordColor },
-                { tag: tags.comment, color: prefs.commentColor },
-                { tag: tags.string, color: prefs.stringColor },
-                { tag: tags.number, color: prefs.numberColor },
-              ]),
-            ),
-          ]
-        : []),
-      EditorView.theme({
-        "&": {
-          fontFamily: prefs.editorDefaultFont
-            ? "Menlo,Consolas,monospace"
-            : prefs.editorFont,
-          fontSize: `${prefs.editorFontSize}px`,
-        },
-      }),
-      ...(prefs.hoverInfo
+      ...sqlEditor.extensions,
+      ...(prefs.hoverInfo && !sqlEditor.large
         ? [
             hoverTooltip(
               (view, pos) => {
@@ -289,7 +237,7 @@ export function QueryWorkspace({
           ]
         : []),
     ];
-  }, [prefs, connection, tab.sql.length > prefs.maxSqlMB * 1024 * 1024]);
+  }, [prefs, connection, sqlEditor.extensions, sqlEditor.large]);
 
   /** Send an explicit AI request to the user-configured compatible service. */
   async function askAI() {
@@ -503,17 +451,10 @@ export function QueryWorkspace({
           aria-label="SQL"
           value={tab.sql}
           extensions={extensions}
-          basicSetup={{
-            lineNumbers: prefs.lineNumbers,
-            foldGutter: prefs.folding,
-            bracketMatching: prefs.brackets,
-            highlightSelectionMatches: prefs.brackets,
-            syntaxHighlighting: false,
-            autocompletion: false,
-            closeBrackets: prefs.brackets,
-          }}
+          basicSetup={sqlEditor.basicSetup}
+          indentWithTab={false}
           height="100%"
-          theme={dark ? "dark" : "light"}
+          theme="none"
           onChange={(sql) => update({ ...tab, sql })}
         />
       </div>
