@@ -341,6 +341,7 @@ async fn create_sample(state: tauri::State<'_, AppState>) -> Result<Profile, Str
         port: 0,
         username: String::new(),
         database: "main".into(),
+        remarks: String::new(),
         path: state
             .directory
             .join("sample.sqlite")

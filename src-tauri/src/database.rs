@@ -572,6 +572,7 @@ mod tests {
                 .unwrap(),
             username: "querydesk".into(),
             database: "querydesk".into(),
+            remarks: String::new(),
             path: String::new(),
         };
         let db = connect(&profile, "querydesk-test", None).await.unwrap();

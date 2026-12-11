@@ -1039,3 +1039,27 @@ input::placeholder {
 .connection-uri-dialog .error {
   overflow-wrap: anywhere;
 }
+
+.mysql-connection-dialog .connection-remarks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mysql-connection-dialog .connection-remarks[hidden] {
+  display: none;
+}
+.connection-remarks textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 6px;
+  flex: 1;
+  min-height: 120px;
+  resize: none;
+}
+.connection-remarks p {
+  margin: 0;
+  font-size: 12px;
+}

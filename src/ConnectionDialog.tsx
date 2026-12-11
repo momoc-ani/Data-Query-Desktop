@@ -15,6 +15,7 @@ const defaults: Profile = {
   username: "",
   database: "",
   path: "",
+  remarks: "",
 };
 /** Build driver defaults shared by type selection and URI import. */
 function newProfile(kind: Kind): Profile {
@@ -95,6 +96,7 @@ function ConnectionForm({
   back,
 }: Props & { initialKind?: Kind; initialProfile?: Profile; back?: () => void }) {
   const [profile, setProfile] = useState(() => current ?? initialProfile ?? newProfile(initialKind));
+  const [section, setSection] = useState<"general" | "remarks">("general");
   const [password, setPassword] = useState(currentPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -208,11 +210,21 @@ function ConnectionForm({
                   key={english}
                   type="button"
                   role="tab"
-                  aria-selected={index === 0}
-                  aria-controls={index === 0 ? "mysql-general-panel" : undefined}
-                  id={index === 0 ? "mysql-general-tab" : undefined}
-                  disabled={index !== 0}
-                  title={index !== 0 ? (chinese ? "待实现" : "Not implemented yet") : undefined}
+                  aria-selected={(index === 0 && section === "general") || (index === 6 && section === "remarks")}
+                  aria-controls={index === 0 ? "mysql-general-panel" : index === 6 ? "mysql-remarks-panel" : undefined}
+                  id={index === 0 ? "mysql-general-tab" : index === 6 ? "mysql-remarks-tab" : undefined}
+                  tabIndex={(index === 0 && section === "general") || (index === 6 && section === "remarks") ? 0 : -1}
+                  disabled={index !== 0 && index !== 6}
+                  title={index !== 0 && index !== 6 ? (chinese ? "待实现" : "Not implemented yet") : undefined}
+                  onClick={() => setSection(index === 6 ? "remarks" : "general")}
+                  onKeyDown={(event) => {
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                    event.preventDefault();
+                    const next = event.key === "Home" ? "general" : event.key === "End" ? "remarks"
+                      : section === "general" ? "remarks" : "general";
+                    setSection(next);
+                    document.getElementById(`mysql-${next}-tab`)?.focus();
+                  }}
                 >
                   {chinese ? chineseLabel : english}
                 </button>
@@ -226,7 +238,8 @@ function ConnectionForm({
           </>
         )}
         <div className="connection-form-body" id={mysql ? "mysql-general-panel" : undefined}
-          role={mysql ? "tabpanel" : undefined} aria-labelledby={mysql ? "mysql-general-tab" : undefined}>
+          role={mysql ? "tabpanel" : undefined} aria-labelledby={mysql ? "mysql-general-tab" : undefined}
+          hidden={mysql && section !== "general"}>
         <div className="form-grid">
           <label htmlFor="driver" hidden={mysql}>{t("driver")}</label>
           <select
@@ -332,6 +345,18 @@ function ConnectionForm({
           )}
         </div>
         </div>
+        {mysql && (
+          <div className="connection-form-body connection-remarks" id="mysql-remarks-panel"
+            role="tabpanel" aria-labelledby="mysql-remarks-tab" hidden={section !== "remarks"}>
+            <label htmlFor="conn-remarks">{chinese ? "备注" : "Remarks"} *</label>
+            <textarea id="conn-remarks" value={profile.remarks ?? ""}
+              aria-describedby="conn-remarks-note"
+              onChange={(event) => field("remarks", event.target.value)} />
+            <p id="conn-remarks-note">{chinese
+              ? "* 改动将应用于此连接的所有配置档。"
+              : "* Changes will be applied to all connection profiles."}</p>
+          </div>
+        )}
         {message && (
           <div className={`connection-message ${failed ? "error" : "positive"}`} role="status">
             {failed && <AlertTriangle size={14} />}

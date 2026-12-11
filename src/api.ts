@@ -9,6 +9,7 @@ export interface Profile {
   username: string;
   database: string;
   path: string;
+  remarks?: string;
 }
 export interface DbObject {
   name: string;
