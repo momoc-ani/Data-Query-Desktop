@@ -1,0 +1,98 @@
+# Navicat MySQL 连接界面截图索引
+
+2026-12-11 记录，参考实例为 macOS Navicat Premium 18.0.6。下列图片均为窗口截图，保留标题、页签、连接示意图和底部操作。截图用于对照布局和控件状态，实际行为见 [F17 任务表](../../TASKS.md#f17-新建连接界面验收项)。Windows 和 Linux 外观仍需各平台核对。
+
+## 默认状态
+
+用户提供的七个页签截图已保存，可逐页查看。
+
+| 页面 | 截图 |
+| --- | --- |
+| 常规 | [常规默认状态](navicat-mysql-general.png) |
+| 高级 | [高级默认状态](navicat-mysql-advanced.png) |
+| 数据库 | [数据库默认状态](navicat-mysql-databases.png) |
+| SSL | [SSL默认状态](navicat-mysql-ssl.png) |
+| SSH | [SSH默认状态](navicat-mysql-ssh.png) |
+| HTTP | [HTTP默认状态](navicat-mysql-http.png) |
+| 备注 | [备注默认状态](navicat-mysql-remarks.png) |
+
+## 布局观察
+
+- 本轮主配置窗口为 900 × 700，展开配置档侧栏后外框尺寸相同，右侧表单随之调整。
+- 页签在上方横向排列，下面为直连或隧道示意图。配置内容在中间，底部操作条固定。
+- SSH 认证方式切换会替换表单字段，连接示意图随隧道状态更新。
+- URI 和初始查询以附属编辑窗口展示，截图中包含变暗的父窗口。
+- 打开过兼容性页后，本轮后续页面顶部仍保留 Compatibility 页签。
+
+## 展开及开启状态
+
+### 兼容性开启
+
+兼容模式与五项覆盖开关均开启，四个下拉框和 SQL 模式输入可编辑。
+
+![兼容性开启](navicat-mysql-compatibility-enabled.png)
+
+### 初始查询编辑窗口
+
+多行输入中填写 SELECT 1，窗口底部为取消和应用。
+
+![初始查询编辑窗口](navicat-mysql-initial-queries.png)
+
+### SSL 与认证开启
+
+SSL、认证和 CA 校验均勾选，证书路径留空。此图记录控件布局和勾选状态。
+
+![SSL 与认证开启](navicat-mysql-ssl-enabled.png)
+
+### SSH 密码认证
+
+SSH 开启，端口 22，密码认证，保存密码勾选。连接示意图显示 SSH Server。
+
+![SSH 密码认证](navicat-mysql-ssh-password.png)
+
+### SSH 认证方式菜单
+
+展开下拉框，可见密码、公钥、密码与公钥三个选项。
+
+![SSH 认证方式菜单](navicat-mysql-ssh-auth-menu.png)
+
+### SSH 公钥认证
+
+显示私钥路径、口令和保存口令。
+
+![SSH 公钥认证](navicat-mysql-ssh-public-key.png)
+
+### SSH 密码与公钥认证
+
+同时显示密码、私钥路径、口令及各自保存选项。
+
+![SSH 密码与公钥认证](navicat-mysql-ssh-combined.png)
+
+### HTTP 隧道与认证开启
+
+HTTP 隧道和认证均开启，用户名、密码、Base64 开关及代理入口可用。
+
+![HTTP 隧道与认证开启](navicat-mysql-http-auth-enabled.png)
+
+### 连接配置档侧栏
+
+展开左侧配置档列表，主配置档标记 Active。
+
+![连接配置档侧栏](navicat-mysql-profile-panel.png)
+
+### URI 编辑窗口
+
+显示当前草稿生成的 URI，提供复制、取消和应用。内容来自本地测试草稿。
+
+![URI 编辑窗口](navicat-mysql-uri-editor.png)
+
+## 已有配置档参考
+
+- [副配置档编辑](navicat-mysql-profiles.png)
+- [保存时切换活动配置档确认](navicat-mysql-profile-confirm.png)
+
+## 待补截图
+
+- HTTP 代理配置窗口，本轮点击入口后未观察到窗口打开。
+- 本地 MySQL 测试成功、数据库列表刷新成功和自动打开后的状态。
+- Windows、Linux 的对应窗口。
