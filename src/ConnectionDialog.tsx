@@ -16,6 +16,17 @@ const defaults: Profile = {
   database: "",
   path: "",
 };
+/** Build driver defaults shared by type selection and URI import. */
+function newProfile(kind: Kind): Profile {
+  return {
+    ...defaults,
+    kind,
+    host: kind === "mysql" ? "localhost" : defaults.host,
+    port: kind === "mysql" ? 3306 : kind === "postgres" ? 5432 : 0,
+    username: kind === "mysql" ? "root" : kind === "postgres" ? "postgres" : "",
+  };
+}
+
 interface Props {
   t: Translate;
   locale: Locale;
@@ -29,6 +40,8 @@ interface Props {
 export function ConnectionDialog(props: Props) {
   const [kind, selectKind] = useState<Kind>();
   const [configuring, setConfiguring] = useState(false);
+  const [uriOpen, setUriOpen] = useState(false);
+  const [imported, setImported] = useState<{ profile: Profile; password: string; revision: number }>();
   if (props.current) return <ConnectionForm {...props} />;
   return (
     <>
@@ -37,7 +50,10 @@ export function ConnectionDialog(props: Props) {
         locale={props.locale}
         close={props.close}
         hidden={configuring}
+        selectedKind={kind}
+        openUri={() => setUriOpen(true)}
         next={(selected) => {
+          if (selected !== kind) setImported(undefined);
           selectKind(selected);
           setConfiguring(true);
         }}
@@ -45,13 +61,23 @@ export function ConnectionDialog(props: Props) {
       {kind && (
         <div hidden={!configuring}>
           <ConnectionForm
-            key={kind}
+            key={`${kind}-${imported?.revision ?? 0}`}
             {...props}
             initialKind={kind}
+            initialProfile={imported?.profile}
+            currentPassword={imported?.password ?? props.currentPassword}
             back={() => setConfiguring(false)}
           />
         </div>
       )}
+      {uriOpen && <ConnectionUriDialog profile={newProfile("mysql")} password=""
+        locale={props.locale} t={props.t} empty close={() => setUriOpen(false)}
+        apply={(profile, password) => {
+          setImported((previous) => ({ profile, password, revision: (previous?.revision ?? 0) + 1 }));
+          selectKind("mysql");
+          setUriOpen(false);
+          setConfiguring(true);
+        }} />}
     </>
   );
 }
@@ -65,15 +91,10 @@ function ConnectionForm({
   close,
   saved,
   initialKind = "sqlite",
+  initialProfile,
   back,
-}: Props & { initialKind?: Kind; back?: () => void }) {
-  const [profile, setProfile] = useState(() => current ?? {
-    ...defaults,
-    kind: initialKind,
-    host: initialKind === "mysql" ? "localhost" : defaults.host,
-    port: initialKind === "mysql" ? 3306 : initialKind === "postgres" ? 5432 : 0,
-    username: initialKind === "mysql" ? "root" : initialKind === "postgres" ? "postgres" : "",
-  });
+}: Props & { initialKind?: Kind; initialProfile?: Profile; back?: () => void }) {
+  const [profile, setProfile] = useState(() => current ?? initialProfile ?? newProfile(initialKind));
   const [password, setPassword] = useState(currentPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);

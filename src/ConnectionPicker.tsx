@@ -72,10 +72,12 @@ interface Props {
   close: () => void;
   next: (kind: Kind) => void;
   hidden: boolean;
+  selectedKind?: Kind;
+  openUri: () => void;
 }
 
 /** Pick a driver before opening its configuration form. */
-export function ConnectionPicker({ t, locale, close, next, hidden }: Props) {
+export function ConnectionPicker({ t, locale, close, next, hidden, selectedKind, openUri }: Props) {
   /** Return the translated picker label. */
   const l = (en: string, zh: string) => locale === "zh-CN" ? zh : en;
   const [query, search] = useState("");
@@ -83,6 +85,9 @@ export function ConnectionPicker({ t, locale, close, next, hidden }: Props) {
   const [vendorFilter, setVendorFilter] = useState<Vendor[]>([]);
   const [list, setList] = useState(false);
   const [choice, choose] = useState<Kind>();
+  useEffect(() => {
+    if (selectedKind) choose(selectedKind);
+  }, [selectedKind]);
   const searchInput = useRef<HTMLInputElement>(null);
   // Restore keyboard focus when going back without resetting search or filters.
   useEffect(() => {
@@ -163,7 +168,7 @@ export function ConnectionPicker({ t, locale, close, next, hidden }: Props) {
             {!all.length && !providers.length && <p className="empty" role="status">{l("No matching connection types", "没有匹配的连接类型")}</p>}
           </div>
           <footer className="connection-picker-actions">
-            <button type="button" disabled>{l("New Connection with URI", "通过 URI 新建连接")} · {planned}</button>
+            <button type="button" onClick={openUri}>{l("New Connection with URI", "通过 URI 新建连接")}</button>
             <button type="button" onClick={close}>{t("cancel")}</button>
             <button type="button" className="primary" disabled={!active} onClick={() => { if (active) next(active); }}>{l("Next", "下一步")}</button>
           </footer>

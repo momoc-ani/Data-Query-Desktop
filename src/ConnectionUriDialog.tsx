@@ -8,14 +8,16 @@ interface Props {
   locale: Locale;
   t: Translate;
   close: () => void;
+  empty?: boolean;
   apply: (profile: Profile, password: string) => void;
 }
 
 /** Edit the verified MySQL URI fields without changing the form until Apply. */
-export function ConnectionUriDialog({ profile, password, locale, t, close, apply }: Props) {
+export function ConnectionUriDialog({ profile, password, locale, t, close, apply, empty = false }: Props) {
   const chinese = locale === "zh-CN";
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState(() => {
+    if (empty) return "";
     const params = new URLSearchParams({
       "Conn.Host": profile.host,
       "Conn.Name": profile.name,
