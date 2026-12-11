@@ -74,6 +74,17 @@ async fn save_profile(
     if profile.name.trim().is_empty() {
         return Err("Connection name is required".into());
     }
+    if profile.kind == "mysql" && profile.mysql_databases.enabled {
+        for (index, entry) in profile.mysql_databases.entries.iter().enumerate() {
+            if entry.name.trim().is_empty()
+                || profile.mysql_databases.entries[..index]
+                    .iter()
+                    .any(|previous| previous.name == entry.name)
+            {
+                return Err("Database names must be nonempty and unique".into());
+            }
+        }
+    }
     if profile.id.is_empty() {
         profile.id = uuid::Uuid::new_v4().to_string();
     }
@@ -114,6 +125,32 @@ async fn test_connection(
     let db = database::connect_configured(&profile, &password, None, verify).await?;
     db.close().await;
     Ok(())
+}
+
+#[tauri::command]
+// Discover databases for a draft without registering or replacing a workbench session.
+async fn preview_databases(
+    state: tauri::State<'_, AppState>,
+    profile: Profile,
+    password: String,
+) -> Result<Vec<String>, String> {
+    let verify = state
+        .preferences
+        .read()
+        .await
+        .get("verifyCertificate")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    let db = database::connect_configured(&profile, &password, Some(""), verify).await?;
+    let result = db.databases().await;
+    // Release the preview pool even when database enumeration fails.
+    db.close().await;
+    eprintln!(
+        "[connection] database preview driver={} success={}",
+        profile.kind,
+        result.is_ok()
+    );
+    result
 }
 
 #[tauri::command]
@@ -342,6 +379,7 @@ async fn create_sample(state: tauri::State<'_, AppState>) -> Result<Profile, Str
         username: String::new(),
         database: "main".into(),
         remarks: String::new(),
+        mysql_databases: MysqlDatabaseList::default(),
         path: state
             .directory
             .join("sample.sqlite")
@@ -542,6 +580,7 @@ pub fn run() {
             save_profile,
             delete_profile,
             test_connection,
+            preview_databases,
             open_connection,
             disconnect_profile,
             list_databases,

@@ -5,6 +5,7 @@ import { call, drivers, type Kind, type Profile } from "./api";
 import type { Locale, Translate } from "./i18n";
 import { ConnectionUriDialog } from "./ConnectionUriDialog";
 import { ConnectionPicker, rememberConnectionKind } from "./ConnectionPicker";
+import { MysqlDatabases } from "./MysqlDatabases";
 
 const defaults: Profile = {
   id: "",
@@ -96,7 +97,7 @@ function ConnectionForm({
   back,
 }: Props & { initialKind?: Kind; initialProfile?: Profile; back?: () => void }) {
   const [profile, setProfile] = useState(() => current ?? initialProfile ?? newProfile(initialKind));
-  const [section, setSection] = useState<"general" | "remarks">("general");
+  const [section, setSection] = useState<"general" | "databases" | "remarks">("general");
   const [password, setPassword] = useState(currentPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -129,6 +130,41 @@ function ConnectionForm({
     }
   }
 
+  /** Move keyboard focus between the implemented connection tabs. */
+  function switchSection(event: React.KeyboardEvent<HTMLButtonElement>) {
+    const sections = ["general", "databases", "remarks"] as const;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const offset = event.key === "ArrowLeft" ? -1 : 1;
+    let index = (sections.indexOf(section) + offset + sections.length) % sections.length;
+    if (event.key === "Home") index = 0;
+    if (event.key === "End") index = sections.length - 1;
+    const next = sections[index];
+    setSection(next);
+    document.getElementById(`mysql-${next}-tab`)?.focus();
+  }
+
+  /** Refresh a draft's database choices with an isolated short-lived connection. */
+  async function refreshDatabases() {
+    setBusy(true);
+    setMessage("");
+    setFailed(false);
+    try {
+      const names = await call<string[]>("preview_databases", { profile, password });
+      setProfile((previous) => {
+        const list = previous.mysqlDatabases ?? { enabled: true, entries: [] };
+        const known = new Set(list.entries.map((entry) => entry.name));
+        const added = names.filter((name) => !known.has(name)).map((name) => ({ name, enabled: false, autoOpen: false }));
+        return { ...previous, mysqlDatabases: { ...list, entries: [...list.entries, ...added] } };
+      });
+    } catch (error) {
+      setFailed(true);
+      setMessage(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /** Validate the profile and run the requested test or save operation. */
   async function submit(test: boolean) {
     setBusy(true);
@@ -141,6 +177,12 @@ function ConnectionForm({
       host: profile.host.trim(),
     };
     try {
+      if (!test && next.kind === "mysql" && next.mysqlDatabases?.enabled) {
+        const names = next.mysqlDatabases.entries.map((entry) => entry.name);
+        if (names.some((name) => !name.trim()) || new Set(names).size !== names.length) {
+          throw new Error(chinese ? "数据库名称不能为空或重复。" : "Database names must be nonempty and unique.");
+        }
+      }
       if (test) {
         await call("test_connection", { profile: next, password });
         setMessage(t("connectionTested"));
@@ -203,32 +245,23 @@ function ConnectionForm({
           <>
             <div className="connection-sections" role="tablist" aria-label={chinese ? "连接设置" : "Connection settings"}>
               {[
-                ["General", "常规"], ["Advanced", "高级"], ["Databases", "数据库"],
-                ["SSL", "SSL"], ["SSH", "SSH"], ["HTTP", "HTTP"], ["Remarks", "备注"],
-              ].map(([english, chineseLabel], index) => (
-                <button
-                  key={english}
-                  type="button"
-                  role="tab"
-                  aria-selected={(index === 0 && section === "general") || (index === 6 && section === "remarks")}
-                  aria-controls={index === 0 ? "mysql-general-panel" : index === 6 ? "mysql-remarks-panel" : undefined}
-                  id={index === 0 ? "mysql-general-tab" : index === 6 ? "mysql-remarks-tab" : undefined}
-                  tabIndex={(index === 0 && section === "general") || (index === 6 && section === "remarks") ? 0 : -1}
-                  disabled={index !== 0 && index !== 6}
-                  title={index !== 0 && index !== 6 ? (chinese ? "待实现" : "Not implemented yet") : undefined}
-                  onClick={() => setSection(index === 6 ? "remarks" : "general")}
-                  onKeyDown={(event) => {
-                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-                    event.preventDefault();
-                    const next = event.key === "Home" ? "general" : event.key === "End" ? "remarks"
-                      : section === "general" ? "remarks" : "general";
-                    setSection(next);
-                    document.getElementById(`mysql-${next}-tab`)?.focus();
-                  }}
-                >
-                  {chinese ? chineseLabel : english}
-                </button>
-              ))}
+                ["general", "General", "常规"], ["advanced", "Advanced", "高级"], ["databases", "Databases", "数据库"],
+                ["ssl", "SSL", "SSL"], ["ssh", "SSH", "SSH"], ["http", "HTTP", "HTTP"], ["remarks", "Remarks", "备注"],
+              ].map(([key, english, chineseLabel]) => {
+                const available = ["general", "databases", "remarks"].includes(key);
+                return (
+                  <button key={key} type="button" role="tab"
+                    aria-selected={section === key}
+                    aria-controls={available ? `mysql-${key}-panel` : undefined}
+                    id={available ? `mysql-${key}-tab` : undefined}
+                    tabIndex={section === key ? 0 : -1} disabled={!available || busy}
+                    title={!available ? (chinese ? "待实现" : "Not implemented yet") : undefined}
+                    onClick={() => setSection(key as typeof section)}
+                    onKeyDown={switchSection}>
+                    {chinese ? chineseLabel : english}
+                  </button>
+                );
+              })}
             </div>
             <div className={`connection-diagram ${failed ? "failed" : ""}`} aria-hidden="true">
               <div><Database size={36} strokeWidth={1.3} /><span>QueryDesk</span></div>
@@ -346,6 +379,14 @@ function ConnectionForm({
         </div>
         </div>
         {mysql && (
+          <div className="connection-form-body connection-databases" id="mysql-databases-panel"
+            role="tabpanel" aria-labelledby="mysql-databases-tab" hidden={section !== "databases"}>
+            <MysqlDatabases value={profile.mysqlDatabases ?? { enabled: false, entries: [] }}
+              chinese={chinese} busy={busy} canRefresh={Boolean(canTest)}
+              change={(value) => field("mysqlDatabases", value)} refresh={refreshDatabases} />
+          </div>
+        )}
+        {mysql && (
           <div className="connection-form-body connection-remarks" id="mysql-remarks-panel"
             role="tabpanel" aria-labelledby="mysql-remarks-tab" hidden={section !== "remarks"}>
             <label htmlFor="conn-remarks">{chinese ? "备注" : "Remarks"} *</label>
@@ -360,7 +401,7 @@ function ConnectionForm({
         {message && (
           <div className={`connection-message ${failed ? "error" : "positive"}`} role="status">
             {failed && <AlertTriangle size={14} />}
-            <span>{failed && (chinese ? "测试或保存失败　" : "Test or save failed　")}{message}</span>
+            <span>{failed && (chinese ? "操作失败　" : "Operation failed　")}{message}</span>
             <button type="button" className="icon-button" aria-label={chinese ? "关闭消息" : "Dismiss message"}
               onClick={() => { setMessage(""); setFailed(false); }}><X size={14} /></button>
           </div>

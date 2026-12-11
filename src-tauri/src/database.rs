@@ -573,6 +573,7 @@ mod tests {
             username: "querydesk".into(),
             database: "querydesk".into(),
             remarks: String::new(),
+            mysql_databases: MysqlDatabaseList::default(),
             path: String::new(),
         };
         let db = connect(&profile, "querydesk-test", None).await.unwrap();

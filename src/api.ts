@@ -1,5 +1,14 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 export type Kind = "sqlite" | "mysql" | "postgres";
+export interface DatabaseListEntry {
+  name: string;
+  enabled: boolean;
+  autoOpen: boolean;
+}
+export interface MysqlDatabaseList {
+  enabled: boolean;
+  entries: DatabaseListEntry[];
+}
 export interface Profile {
   id: string;
   name: string;
@@ -10,6 +19,7 @@ export interface Profile {
   database: string;
   path: string;
   remarks?: string;
+  mysqlDatabases?: MysqlDatabaseList;
 }
 export interface DbObject {
   name: string;

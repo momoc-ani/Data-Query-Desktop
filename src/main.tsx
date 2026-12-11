@@ -352,23 +352,34 @@ function App() {
     profile: Profile,
     password = passwords[profile.id] ?? "",
   ) {
+    const custom = profile.kind === "mysql" && profile.mysqlDatabases?.enabled
+      ? profile.mysqlDatabases.entries.filter((entry) => entry.enabled)
+      : undefined;
     const id = await call<string>("open_connection", {
       profile,
       password,
-      database: null,
+      database: custom ? "" : null,
     });
-    const databases = await call<string[]>("list_databases", { id });
+    const databases = custom
+      ? custom.map((entry) => entry.name)
+      : await call<string[]>("list_databases", { id });
     setGroups((all) => ({ ...all, [profile.id]: { databases, open: true } }));
     setProfileId(profile.id);
-    const initial =
-      profile.kind === "sqlite"
-        ? "main"
-        : profile.database || (profile.kind === "postgres" ? "postgres" : "");
-    if (initial) await loadCatalog(profile, initial, password);
-    else {
-      setActive("");
-      setSessionId("");
+    setActive("");
+    setSessionId("");
+    const initial = custom
+      ? custom.filter((entry) => entry.autoOpen).map((entry) => entry.name)
+      : [profile.kind === "sqlite" ? "main" : profile.database || (profile.kind === "postgres" ? "postgres" : "")].filter(Boolean);
+    const failures: string[] = [];
+    // Keep successful catalogs usable while attempting every configured auto-open entry.
+    for (const database of initial) {
+      try {
+        await loadCatalog(profile, database, password);
+      } catch (error) {
+        failures.push(`${database}: ${String(error)}`);
+      }
     }
+    if (failures.length) throw new Error(failures.join("\n"));
     setStatus(t("connected"));
   }
 

@@ -14,6 +14,23 @@ pub struct Profile {
     pub path: String,
     #[serde(default)]
     pub remarks: String,
+    #[serde(default)]
+    pub mysql_databases: MysqlDatabaseList,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MysqlDatabaseList {
+    pub enabled: bool,
+    pub entries: Vec<DatabaseListEntry>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseListEntry {
+    pub name: String,
+    pub enabled: bool,
+    pub auto_open: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -70,21 +87,33 @@ pub struct SavedQuery {
 
 #[cfg(test)]
 mod tests {
-    use super::Profile;
+    use super::{DatabaseListEntry, Profile};
 
-    // Older saved connections omit remarks and must remain readable after the upgrade.
+    // Keep older connections readable and preserve optional remarks and custom database choices.
     #[test]
-    fn profile_remarks_default_and_round_trip() {
+    fn profile_optional_fields_default_and_round_trip() {
         let legacy = serde_json::json!({
             "id": "legacy", "name": "Local", "kind": "mysql", "host": "localhost",
             "port": 3306, "username": "root", "database": "", "path": ""
         });
         let mut profile: Profile = serde_json::from_value(legacy).unwrap();
         assert!(profile.remarks.is_empty());
+        assert!(!profile.mysql_databases.enabled);
+        assert!(profile.mysql_databases.entries.is_empty());
+        profile.mysql_databases.enabled = true;
+        profile.mysql_databases.entries = vec![DatabaseListEntry {
+            name: "数据库一".into(),
+            enabled: true,
+            auto_open: true,
+        }];
         profile.remarks = "中文备注\nsecond line 🐬\n  keep spacing  ".into();
         let encoded = serde_json::to_vec(&profile).unwrap();
         let decoded: Profile = serde_json::from_slice(&encoded).unwrap();
         assert_eq!(decoded.remarks, profile.remarks);
+        assert!(decoded.mysql_databases.enabled);
+        assert_eq!(decoded.mysql_databases.entries[0].name, "数据库一");
+        assert!(decoded.mysql_databases.entries[0].enabled);
+        assert!(decoded.mysql_databases.entries[0].auto_open);
         profile.remarks.clear();
         let decoded: Profile =
             serde_json::from_value(serde_json::to_value(profile).unwrap()).unwrap();
