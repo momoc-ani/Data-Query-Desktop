@@ -3,6 +3,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { AlertTriangle, Database, FolderOpen, X } from "lucide-react";
 import { call, drivers, type Kind, type Profile } from "./api";
 import type { Locale, Translate } from "./i18n";
+import { ConnectionUriDialog } from "./ConnectionUriDialog";
 import { ConnectionPicker, rememberConnectionKind } from "./ConnectionPicker";
 
 const defaults: Profile = {
@@ -77,6 +78,7 @@ function ConnectionForm({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [uriOpen, setUriOpen] = useState(false);
 
   /** Update one connection property while retaining the other fields. */
   function field<K extends keyof Profile>(key: K, value: Profile[K]) {
@@ -318,6 +320,7 @@ function ConnectionForm({
           </div>
         )}
         <div className="dialog-actions">
+          {mysql && <button type="button" disabled={busy} onClick={() => setUriOpen(true)}>URI</button>}
           <button
             type="button"
             disabled={!canTest || busy}
@@ -337,6 +340,15 @@ function ConnectionForm({
           </button>
         </div>
       </form>
+      {uriOpen && <ConnectionUriDialog profile={profile} password={password} locale={locale} t={t}
+        close={() => setUriOpen(false)}
+        apply={(next, nextPassword) => {
+          setProfile(next);
+          setPassword(nextPassword);
+          setMessage("");
+          setFailed(false);
+          setUriOpen(false);
+        }} />}
     </div>
   );
 }

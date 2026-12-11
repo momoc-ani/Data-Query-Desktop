@@ -1005,3 +1005,37 @@ input::placeholder {
 .mysql-connection-dialog .connection-message.positive {
   background: color-mix(in srgb, var(--positive) 10%, var(--bg));
 }
+
+.connection-uri-dialog {
+  width: min(655px, 92vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--bg);
+  box-shadow: 0 10px 40px var(--shadow);
+}
+.connection-uri-dialog::backdrop {
+  background: var(--shadow);
+}
+.connection-uri-dialog h2 {
+  margin: 0 0 28px;
+  text-align: center;
+  font-size: 13px;
+}
+.connection-uri-dialog label {
+  display: block;
+  margin-bottom: 6px;
+}
+.connection-uri-dialog textarea {
+  width: 100%;
+  min-height: 170px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.connection-uri-dialog .error {
+  overflow-wrap: anywhere;
+}
