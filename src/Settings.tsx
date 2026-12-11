@@ -108,12 +108,13 @@ interface Props {
   dark: boolean;
   setTheme: (theme: "system" | "light" | "dark") => void;
   close: () => void;
+  initialSection?: "general" | "logging";
 }
 
 /** Display each settings category with working controls and explicit dependency status. */
-export function Settings({ locale, language, theme, dark, setTheme, close }: Props) {
+export function Settings({ locale, language, theme, dark, setTheme, close, initialSection = "general" }: Props) {
   const { prefs, set, reset } = usePreferences();
-  const [section, selectSection] = useState<Section>("general");
+  const [section, selectSection] = useState<Section>(initialSection);
   const [message, setMessage] = useState("");
   const [log, setLog] = useState("");
   const [logDirectory, showLogDirectory] = useState("");

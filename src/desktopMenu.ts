@@ -13,7 +13,12 @@ export type MenuAction =
   | "views"
   | "queries"
   | "select-favorite"
-  | "toggle-favorite";
+  | "toggle-favorite"
+  | "details"
+  | "history-log"
+  | "object-groups"
+  | "status-bar"
+  | "toolbar";
 
 /** Install native menu operations in the same top-level order as the macOS reference. */
 export async function installDesktopMenu(
@@ -127,24 +132,46 @@ export async function installDesktopMenu(
         ],
       },
       {
-        text: label("View", "显示"),
+        text: label("View", "查看"),
         items: [
-          command("navigation", "Toggle Navigation Pane", "显示或隐藏导航栏"),
-          command("information", "Toggle Information Pane", "显示或隐藏信息栏"),
-          command("objects", "Show Objects", "显示对象"),
-          ...(mac
-            ? [
-                separator,
-                {
-                  item: "Fullscreen",
-                  text: label("Enter Full Screen", "进入全屏"),
-                } as const,
-              ]
-            : []),
+          {
+            text: label("Navigation Pane", "导航窗格"),
+            items: [command("navigation", "Show or Hide Navigation Pane", "显示或隐藏导航窗格")],
+          },
+          {
+            text: label("Information Pane", "信息窗格"),
+            items: [command("information", "Show or Hide Information Pane", "显示或隐藏信息窗格")],
+          },
+          separator,
+          command("details", "Detailed Info", "详细信息"),
+          { id: "er-diagram", text: label("ER Diagram", "ER 图"), enabled: false },
+          separator,
+          command("object-groups", "Hide Object Groups", "隐藏对象组"),
+          { id: "select-columns", text: label("Select Columns…", "选择列…"), enabled: false },
+          separator,
+          { id: "show-hidden-items", text: label("Show Hidden Items", "显示隐藏的项目"), enabled: false },
+          { id: "show-config-files", text: label("Show Configuration Files", "显示表配置文件"), enabled: false },
+          separator,
+          command("status-bar", "Show Status Bar", "显示状态栏"),
+          command("toolbar", "Hide Toolbar", "隐藏工具栏"),
+          { id: "focus-mode", text: label("Enter Focus Mode", "进入专注模式"), enabled: false },
+          separator,
+          ...(mac ? [{ item: "Fullscreen", text: label("Enter Full Screen", "进入全屏") } as const] : []),
         ],
       },
       {
-        text: label("Favorites", "收藏"),
+        text: label("Table", "表"),
+        items: [
+          command("objects", "Show Objects", "显示对象"),
+          command("refresh", "Refresh Objects", "刷新对象", "CmdOrCtrl+R"),
+          separator,
+          command("tables", "Tables", "表"),
+          command("views", "Views", "视图"),
+          command("queries", "Saved Queries", "已保存的查询"),
+        ],
+      },
+      {
+        text: label("Favorites", "收藏夹"),
         items: [
           command(
             "toggle-favorite",
@@ -161,10 +188,16 @@ export async function installDesktopMenu(
       {
         text: label("Tools", "工具"),
         items: [
-          command("refresh", "Refresh Objects", "刷新对象", "CmdOrCtrl+R"),
-          command("tables", "Tables", "表"),
-          command("views", "Views", "视图"),
-          command("queries", "Saved Queries", "已保存的查询"),
+          { id: "data-transfer", text: label("Data Transfer…", "数据传输…"), enabled: false },
+          { id: "data-generation", text: label("Data Generation…", "数据生成…"), enabled: false },
+          { id: "data-dictionary", text: label("Data Dictionary…", "数据字典…"), enabled: false },
+          { id: "data-sync", text: label("Data Synchronization…", "数据同步…"), enabled: false },
+          { id: "structure-sync", text: label("Structure Synchronization…", "结构同步…"), enabled: false },
+          { id: "command-line", text: label("Command Line Interface…", "命令列界面…"), enabled: false },
+          { text: label("Server Monitoring…", "服务器监控…"), enabled: false, items: [] },
+          { id: "find-in-database", text: label("Find in Database or Schema…", "在数据库或模式中查找…"), enabled: false },
+          separator,
+          command("history-log", "History Log", "历史日志", "Shift+CmdOrCtrl+H"),
         ],
       },
       windowMenu,

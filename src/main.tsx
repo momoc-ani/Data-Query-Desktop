@@ -72,7 +72,7 @@ interface Catalog extends ConnectionOption {
 
 /** Render and coordinate the connections, object browser, and independent workspace tabs. */
 function App() {
-  const { prefs } = usePreferences();
+  const { prefs, set: setPreference } = usePreferences();
   const [locale, setLocale] = useState(initialLocale);
   const t = useMemo(() => translator(locale), [locale]);
   const [theme, setTheme] = useState<Theme>(() => {
@@ -123,6 +123,9 @@ function App() {
   const [side, setSide] = useState(true);
   const [info, setInfo] = useState(true);
   const [settings, setSettings] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<"general" | "logging">("general");
+  const [toolbarVisible, setToolbarVisible] = useState(true);
+  const [statusVisible, setStatusVisible] = useState(true);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
@@ -364,7 +367,18 @@ function App() {
   /** Open the connection root context menu at the pointer location. */
   function showConnectionMenu(event: React.MouseEvent, profile: Profile) {
     event.preventDefault();
-    setConnectionMenu({ profile, x: event.clientX, y: event.clientY });
+    selectProfile(profile);
+    setConnectionMenu({
+      profile,
+      x: Math.max(0, Math.min(event.clientX, window.innerWidth - 190)),
+      y: Math.max(0, Math.min(event.clientY, window.innerHeight - 132)),
+    });
+  }
+
+  /** Open settings at the requested category from either the toolbar or desktop menu. */
+  function openSettings(section: "general" | "logging" = "general") {
+    setSettingsSection(section);
+    setSettings(true);
   }
 
   /** Refresh the visible database catalog. */
@@ -547,7 +561,19 @@ function App() {
   menuAction.current = (action) => {
     switch (action) {
       case "settings":
-        setSettings(true);
+        openSettings();
+        break;
+      case "history-log":
+        openSettings("logging");
+        break;
+      case "object-groups":
+        setPreference("showSchemas", !prefs.showSchemas);
+        break;
+      case "status-bar":
+        setStatusVisible((visible) => !visible);
+        break;
+      case "toolbar":
+        setToolbarVisible((visible) => !visible);
         break;
       case "connection":
         setDialog({});
@@ -560,6 +586,10 @@ function App() {
         break;
       case "information":
         setInfo((shown) => !shown);
+        break;
+      case "details":
+        setObjectView("list");
+        setActive("");
         break;
       case "objects":
         setActive("");
@@ -595,7 +625,7 @@ function App() {
         } as React.CSSProperties
       }
     >
-      <header className="toolbar">
+      <header className="toolbar" hidden={!toolbarVisible}>
         <button
           className="tool"
           title={t("newConnection")}
@@ -648,7 +678,7 @@ function App() {
           className="icon-button"
           title={t("settings")}
           aria-label={t("settings")}
-          onClick={() => setSettings(true)}
+          onClick={() => openSettings()}
         >
           <Settings2 size={17} />
         </button>
@@ -1262,26 +1292,57 @@ function App() {
           </aside>
         )}
       </div>
-      <footer className={`status ${error ? "error" : ""}`} role="status">
+      {statusVisible && <footer className={`status ${error ? "error" : ""}`} role="status">
         <span>
           {busy
             ? t("busy")
             : error
               ? `${t("error")} · ${error}`
-              : status ||
-                (currentProfile && !sessionId && groups[currentProfile.id]
-                  ? t("databaseCountStatus").replace(
-                      "{count}",
-                      String(groups[currentProfile.id].databases.length),
-                    )
-                  : t("ready"))}
+              : currentProfile && !sessionId && groups[currentProfile.id]
+                ? `${t("connected")} · ${t("databaseCountStatus").replace(
+                    "{count}",
+                    String(groups[currentProfile.id].databases.length),
+                  )}`
+                : status || t("ready")}
         </span>
         {error && (
           <button onClick={() => setError("")} aria-label={t("clear")}>
             <X size={13} />
           </button>
         )}
-      </footer>
+      </footer>}
+      {connectionMenu && (
+        <div className="context-menu-backdrop" onClick={() => setConnectionMenu(undefined)}>
+          <div
+            className="connection-context-menu"
+            role="menu"
+            aria-label={t("connection")}
+            style={{ left: connectionMenu.x, top: connectionMenu.y }}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.key === "Escape" && setConnectionMenu(undefined)}
+            tabIndex={-1}
+            ref={(element) => element?.focus()}
+          >
+            <button role="menuitem" disabled={busy} onClick={() => {
+              const profile = connectionMenu.profile;
+              setConnectionMenu(undefined);
+              void perform(() => groups[profile.id] ? disconnect(profile) : connect(profile));
+            }}>
+              {groups[connectionMenu.profile.id] ? <Unplug size={15} /> : <Plug size={15} />}
+              {t(groups[connectionMenu.profile.id] ? "disconnect" : "connect")}
+            </button>
+            <button role="menuitem" disabled={busy} onClick={() => {
+              setDialog({ profile: connectionMenu.profile });
+              setConnectionMenu(undefined);
+            }}><Settings2 size={15} />{t("editConnection")}</button>
+            <button role="menuitem" disabled={busy} onClick={() => {
+              const profile = connectionMenu.profile;
+              setConnectionMenu(undefined);
+              void perform(() => removeProfile(profile));
+            }}><X size={15} />{t("remove")}</button>
+          </div>
+        </div>
+      )}
       {settings && (
         <Settings
           locale={locale}
@@ -1289,6 +1350,8 @@ function App() {
           theme={theme}
           dark={dark}
           setTheme={setTheme}
+          key={settingsSection}
+          initialSection={settingsSection}
           close={() => setSettings(false)}
         />
       )}
