@@ -86,6 +86,38 @@ HTTP 隧道和认证均开启，用户名、密码、Base64 开关及代理入�
 
 ![URI 编辑窗口](navicat-mysql-uri-editor.png)
 
+## 高级页选项和错误状态
+
+### 客户端驱动菜单
+
+提供 Default 和 Legacy 两项。
+
+![客户端驱动菜单](navicat-mysql-driver-menu.png)
+
+### 字符集菜单
+
+展开完整菜单，可见 None、UTF 系列及其他字符集。菜单超出父窗口范围。
+
+![字符集菜单](navicat-mysql-charset-menu.png)
+
+### 字符集 None
+
+选择 None 后新增 Encoding 行，本轮显示 `65001 - [utf-8] Unicode (UTF-8)`，下面的保活、超时等控件整体下移。
+
+![字符集 None](navicat-mysql-charset-none.png)
+
+### 字符集 utf8mb4
+
+继续改为 utf8mb4 后，Encoding 行仍显示 UTF-8。字符集与编码各自的连接语义待验证。
+
+![字符集 utf8mb4](navicat-mysql-charset-utf8mb4.png)
+
+### 连接测试失败
+
+使用未监听的本机端口触发。连接示意图显示红色警告，底部操作条上方显示红色错误横条，左侧有错误图标、Test Failed 和错误详情，右侧有关闭入口。
+
+![连接测试失败](navicat-mysql-test-failed.png)
+
 ## 已有配置档参考
 
 - [副配置档编辑](navicat-mysql-profiles.png)
