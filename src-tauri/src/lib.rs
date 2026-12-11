@@ -1,4 +1,5 @@
 mod database;
+mod logging;
 mod models;
 
 use database::Database;
@@ -221,6 +222,10 @@ async fn run_query(
         .query_limited(&sql, max_rows)
         .await;
     let elapsed = start.elapsed().as_millis();
+    let time = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
     eprintln!(
         "[query] session={id} elapsed_ms={elapsed} success={}",
         result.is_ok()
@@ -230,7 +235,13 @@ async fn run_query(
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(true)
     {
-        let event = serde_json::json!({"time":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs(),"session":id,"elapsedMs":elapsed,"success":result.is_ok(),"sql":sql});
+        let event = serde_json::json!({
+            "time": time,
+            "session": id,
+            "elapsedMs": elapsed,
+            "success": result.is_ok(),
+            "sql": sql,
+        });
         if let Err(error) = append_log(&state, "history", &event, &preferences).await {
             eprintln!("[history] {error}");
         }
@@ -240,8 +251,13 @@ async fn run_query(
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false)
     {
-        let event =
-            serde_json::json!({"session":id,"elapsedMs":elapsed,"error":result.as_ref().err()});
+        let event = serde_json::json!({
+            "time": time,
+            "session": id,
+            "elapsedMs": elapsed,
+            "success": result.is_ok(),
+            "error": result.as_ref().err(),
+        });
         if let Err(error) = append_log(&state, "diagnostic", &event, &preferences).await {
             eprintln!("[diagnostic] {error}");
         }
@@ -344,58 +360,9 @@ async fn append_log(
     event: &serde_json::Value,
     prefs: &serde_json::Value,
 ) -> Result<(), String> {
-    use tokio::io::AsyncWriteExt;
     let _guard = state.storage.lock().await;
-    let directory = state.directory.join("logs");
-    tokio::fs::create_dir_all(&directory)
-        .await
-        .map_err(|e| e.to_string())?;
-    let path = directory.join(format!("{kind}.log"));
-    let max_size = prefs
-        .get("logSizeMB")
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(50)
-        .clamp(1, 1000)
-        * 1024
-        * 1024;
-    let files = prefs
-        .get("logFiles")
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(10)
-        .clamp(1, 100);
-    if tokio::fs::metadata(&path)
-        .await
-        .map(|m| m.len() >= max_size)
-        .unwrap_or(false)
-    {
-        for i in (1..files).rev() {
-            let source = if i == 1 {
-                path.clone()
-            } else {
-                directory.join(format!("{kind}.{}.log", i - 1))
-            };
-            let target = directory.join(format!("{kind}.{i}.log"));
-            if source.exists() {
-                tokio::fs::rename(source, target)
-                    .await
-                    .map_err(|e| e.to_string())?;
-            }
-        }
-        if files == 1 {
-            tokio::fs::write(&path, [])
-                .await
-                .map_err(|e| e.to_string())?;
-        }
-    }
-    let mut file = tokio::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-        .await
-        .map_err(|e| e.to_string())?;
-    file.write_all(format!("{event}\n").as_bytes())
-        .await
-        .map_err(|e| e.to_string())
+    let directory = logging::directory(&state.directory, prefs)?;
+    logging::append(&directory, kind, event, prefs).await
 }
 
 #[tauri::command]
@@ -412,22 +379,70 @@ async fn set_preferences(
 
 #[tauri::command]
 // Return the last 64 KiB of each log for the settings viewer.
-async fn read_log(state: tauri::State<'_, AppState>) -> Result<String, String> {
+async fn read_log(
+    state: tauri::State<'_, AppState>,
+    directory: Option<String>,
+) -> Result<String, String> {
     let _guard = state.storage.lock().await;
+    let mut prefs = state.preferences.read().await.clone();
+    if let Some(directory) = directory {
+        prefs["logDirectory"] = directory.into();
+    }
+    let directory = logging::directory(&state.directory, &prefs)?;
     let mut result = String::new();
     for kind in ["history", "diagnostic"] {
-        let path = state.directory.join("logs").join(format!("{kind}.log"));
+        let path = directory.join(format!("{kind}.log"));
         result.push_str(&format!("{}\n", path.display()));
-        match tokio::fs::read(&path).await {
-            Ok(bytes) => result.push_str(&String::from_utf8_lossy(
-                &bytes[bytes.len().saturating_sub(65536)..],
-            )),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.to_string()),
-        }
+        result.push_str(&logging::read_tail(&path).await?);
         result.push('\n');
     }
     Ok(result)
+}
+
+#[tauri::command]
+// Resolve the displayed log location, including the default application data folder.
+fn get_log_directory(
+    state: tauri::State<'_, AppState>,
+    directory: String,
+) -> Result<String, String> {
+    logging::directory(
+        &state.directory,
+        &serde_json::json!({"logDirectory":directory}),
+    )
+    .map(|path| path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+// Validate the selected folder with a disposable write probe before applying it.
+async fn check_log_directory(directory: String) -> Result<(), String> {
+    logging::validate_directory(&PathBuf::from(directory)).await
+}
+
+#[tauri::command]
+// Show the chosen logs folder through the platform's file manager without a shell.
+async fn open_log_directory(
+    state: tauri::State<'_, AppState>,
+    directory: String,
+) -> Result<(), String> {
+    let path = logging::directory(
+        &state.directory,
+        &serde_json::json!({"logDirectory":directory}),
+    )?;
+    tokio::fs::create_dir_all(&path)
+        .await
+        .map_err(|error| error.to_string())?;
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(target_os = "windows") {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(program)
+        .arg(path)
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -517,6 +532,9 @@ pub fn run() {
             preview_edits,
             set_preferences,
             read_log,
+            get_log_directory,
+            check_log_directory,
+            open_log_directory,
             open_external_editor,
             ask_ai,
             list_profiles,
@@ -548,4 +566,45 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod log_tests {
+    use super::*;
+
+    #[test]
+    // Verify concurrent callers use the real application lock and produce intact JSON lines.
+    fn concurrent_log_writes() {
+        tauri::async_runtime::block_on(async {
+            let directory =
+                std::env::temp_dir().join(format!("querydesk-concurrent-{}", uuid::Uuid::new_v4()));
+            tokio::fs::create_dir_all(&directory).await.unwrap();
+            let prefs = serde_json::json!({"logDirectory":directory,"logFiles":2,"logSizeMB":1});
+            let state = AppState {
+                directory: directory.clone(),
+                sessions: RwLock::new(BTreeMap::new()),
+                storage: Mutex::new(()),
+                preferences: RwLock::new(prefs.clone()),
+            };
+            let events: Vec<_> = (0..40)
+                .map(|index| serde_json::json!({"index":index,"sql":"SELECT '中文'"}))
+                .collect();
+            let results = futures_util::future::join_all(
+                events
+                    .iter()
+                    .map(|event| append_log(&state, "history", event, &prefs)),
+            )
+            .await;
+            assert!(results.into_iter().all(|result| result.is_ok()));
+            let contents = tokio::fs::read_to_string(directory.join("history.log"))
+                .await
+                .unwrap();
+            let lines: Vec<_> = contents.lines().collect();
+            assert_eq!(lines.len(), 40);
+            assert!(lines
+                .iter()
+                .all(|line| serde_json::from_str::<serde_json::Value>(line).is_ok()));
+            tokio::fs::remove_dir_all(directory).await.unwrap();
+        });
+    }
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { useSqlEditor } from "./useSqlEditor";
 import {
@@ -86,7 +86,19 @@ const keys: Record<Section, (keyof Preferences)[]> = {
   ai: ["showAI", "aiEnabled", "aiEndpoint", "aiModel", "aiLanguage"],
   recovery: ["queryAutosave"],
   environment: ["externalEditor"],
-  logging: ["historyLogging", "diagnosticLogging", "logFiles", "logSizeMB"],
+  logging: [
+    "logDirectory",
+    "historyLogging",
+    "diagnosticLogging",
+    "limitHistoryLogFiles",
+    "limitHistoryLogSize",
+    "limitDiagnosticLogFiles",
+    "limitDiagnosticLogSize",
+    "logFiles",
+    "logSizeMB",
+    "diagnosticLogFiles",
+    "diagnosticLogSizeMB",
+  ],
   advanced: ["verifyCertificate", "maxResultRows"],
 };
 interface Props {
@@ -104,6 +116,24 @@ export function Settings({ locale, language, theme, dark, setTheme, close }: Pro
   const [section, selectSection] = useState<Section>("general");
   const [message, setMessage] = useState("");
   const [log, setLog] = useState("");
+  const [logDirectory, showLogDirectory] = useState("");
+  const [choosingLogDirectory, setChoosingLogDirectory] = useState(false);
+  // Refresh the displayed location when restoring defaults or choosing another folder.
+  useEffect(() => {
+    if (section !== "logging") return;
+    let active = true;
+    setLog("");
+    call<string>("get_log_directory", { directory: prefs.logDirectory })
+      .then((path) => {
+        if (active) showLogDirectory(path);
+      })
+      .catch((error) => {
+        if (active) setMessage(String(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [section, prefs.logDirectory]);
   const [preview, setPreview] = useState(
     "/* SQL Editor Preview · 编辑器预览 */\nSELECT p.name, COUNT(*) AS total, 42 AS sample\nFROM projects AS p\nWHERE p.status = 'active'\nGROUP BY p.name\nORDER BY total DESC;",
   );
@@ -112,11 +142,12 @@ export function Settings({ locale, language, theme, dark, setTheme, close }: Pro
   const pending = l("Planned", "待实现");
 
   /** Render a persisted checkbox setting. */
-  function check(key: keyof Preferences, en: string, zh: string) {
+  function check(key: keyof Preferences, en: string, zh: string, disabled = false) {
     return (
       <label className="setting-check" key={key}>
         <input
           type="checkbox"
+          disabled={disabled}
           checked={Boolean(prefs[key])}
           onChange={(event) => set(key, event.target.checked)}
         />
@@ -142,12 +173,14 @@ export function Settings({ locale, language, theme, dark, setTheme, close }: Pro
     en: string,
     zh: string,
     unit = "",
+    disabled = false,
   ) {
     return (
       <label className="setting-line">
         {l(en, zh)}
         <input
           type="number"
+          disabled={disabled}
           min={min}
           max={max}
           value={Number(prefs[key])}
@@ -184,7 +217,34 @@ export function Settings({ locale, language, theme, dark, setTheme, close }: Pro
   /** Read the application's own query and diagnostic log. */
   async function readLog() {
     try {
-      setLog(await call<string>("read_log"));
+      setLog(await call<string>("read_log", { directory: prefs.logDirectory }));
+    } catch (error) {
+      setMessage(String(error));
+    }
+  }
+  /** Choose and validate a writable folder for subsequent query logs. */
+  async function pickLogDirectory() {
+    setChoosingLogDirectory(true);
+    setMessage("");
+    try {
+      const directory = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: logDirectory || undefined,
+      });
+      if (typeof directory !== "string") return;
+      await call("check_log_directory", { directory });
+      set("logDirectory", directory);
+    } catch (error) {
+      setMessage(String(error));
+    } finally {
+      setChoosingLogDirectory(false);
+    }
+  }
+  /** Open the effective logs folder in Finder, Explorer or the desktop file manager. */
+  async function openLogDirectory() {
+    try {
+      await call("open_log_directory", { directory: prefs.logDirectory });
     } catch (error) {
       setMessage(String(error));
     }
@@ -726,7 +786,30 @@ export function Settings({ locale, language, theme, dark, setTheme, close }: Pro
           {section === "logging" && (
             <>
               <div className="settings-row">
-                <div>{l("Logging", "日志")}</div>
+                <div>{l("Logs Location", "日志位置")}</div>
+                <div>
+                  <div className="path-field">
+                    <input
+                      aria-label={l("Logs Location", "日志位置")}
+                      value={logDirectory}
+                      title={logDirectory}
+                      readOnly
+                    />
+                    <button
+                      aria-label={l("Choose log folder", "选择日志目录")}
+                      disabled={choosingLogDirectory}
+                      onClick={() => void pickLogDirectory()}
+                    >
+                      …
+                    </button>
+                  </div>
+                  <button onClick={() => void openLogDirectory()}>
+                    {l("Show in file manager", "在文件管理器中显示")}
+                  </button>
+                </div>
+              </div>
+              <div className="settings-row">
+                <div>{l("History Logging", "历史日志")}</div>
                 <div>
                   {check(
                     "historyLogging",
@@ -734,30 +817,86 @@ export function Settings({ locale, language, theme, dark, setTheme, close }: Pro
                     "启用查询历史日志",
                   )}
                   {check(
-                    "diagnosticLogging",
-                    "Enable diagnostic logging",
-                    "启用诊断日志",
+                    "limitHistoryLogFiles",
+                    "Maximum number of files to keep",
+                    "限制历史日志文件数量",
+                    !prefs.historyLogging,
                   )}
                   {number(
                     "logFiles",
                     1,
                     100,
-                    "Maximum number of files",
-                    "最多保留文件数",
+                    "Number of history files",
+                    "历史日志文件数量",
+                    "",
+                    !prefs.historyLogging || !prefs.limitHistoryLogFiles,
+                  )}
+                  {check(
+                    "limitHistoryLogSize",
+                    "Maximum size of each file",
+                    "限制单个历史日志大小",
+                    !prefs.historyLogging,
                   )}
                   {number(
                     "logSizeMB",
                     1,
                     1000,
-                    "Maximum size of each file",
-                    "单个文件最大大小",
+                    "History file size",
+                    "历史日志文件大小",
                     "MB",
+                    !prefs.historyLogging || !prefs.limitHistoryLogSize,
                   )}
-                  <button onClick={() => void readLog()}>
-                    {l("View current log", "查看当前日志")}
-                  </button>
                 </div>
               </div>
+              <div className="settings-row">
+                <div>{l("Diagnostic Logging", "诊断日志")}</div>
+                <div>
+                  {check(
+                    "diagnosticLogging",
+                    "Enable diagnostic logging",
+                    "启用诊断日志",
+                  )}
+                  {check(
+                    "limitDiagnosticLogFiles",
+                    "Maximum number of files to keep",
+                    "限制诊断日志文件数量",
+                    !prefs.diagnosticLogging,
+                  )}
+                  {number(
+                    "diagnosticLogFiles",
+                    1,
+                    100,
+                    "Number of diagnostic files",
+                    "诊断日志文件数量",
+                    "",
+                    !prefs.diagnosticLogging || !prefs.limitDiagnosticLogFiles,
+                  )}
+                  {check(
+                    "limitDiagnosticLogSize",
+                    "Maximum size of each file",
+                    "限制单个诊断日志大小",
+                    !prefs.diagnosticLogging,
+                  )}
+                  {number(
+                    "diagnosticLogSizeMB",
+                    1,
+                    1000,
+                    "Diagnostic file size",
+                    "诊断日志文件大小",
+                    "MB",
+                    !prefs.diagnosticLogging || !prefs.limitDiagnosticLogSize,
+                  )}
+                </div>
+              </div>
+              <p>
+                {l(
+                  "Changes apply to subsequent log writes. File counts include the current file for each log type. Oversized entries store a marked preview.",
+                  "设置对后续日志写入生效。文件数量按日志类型分别计算，包含当前文件。单条日志超出大小限制时保存带标记的截断预览。",
+                )}
+              </p>
+              <button onClick={() => void readLog()}>
+                {l("View current log", "查看当前日志")}
+              </button>
               {log && <pre className="settings-log">{log}</pre>}
             </>
           )}

@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -59,8 +60,15 @@ export const defaults = {
   aiLanguage: "auto",
   queryAutosave: 30,
   externalEditor: "",
+  logDirectory: "",
   historyLogging: true,
   diagnosticLogging: false,
+  limitHistoryLogFiles: true,
+  limitHistoryLogSize: true,
+  limitDiagnosticLogFiles: true,
+  limitDiagnosticLogSize: true,
+  diagnosticLogFiles: 10,
+  diagnosticLogSizeMB: 50,
   logFiles: 10,
   logSizeMB: 50,
   verifyCertificate: false,
@@ -80,10 +88,16 @@ function loadPreferences(): Preferences {
     const saved = JSON.parse(
       localStorage.getItem("querydesk.preferences") ?? "{}",
     );
+    // Carry the previous shared limits into both independent log groups on upgrade.
+    const migrated = {
+      ...saved,
+      diagnosticLogFiles: saved.diagnosticLogFiles ?? saved.logFiles,
+      diagnosticLogSizeMB: saved.diagnosticLogSizeMB ?? saved.logSizeMB,
+    };
     const values = Object.fromEntries(
       Object.entries(defaults).map(([key, value]) => [
         key,
-        typeof saved[key] === typeof value ? saved[key] : value,
+        typeof migrated[key] === typeof value ? migrated[key] : value,
       ]),
     ) as Preferences;
     const bounds: Partial<Record<keyof Preferences, [number, number]>> = {
@@ -92,6 +106,8 @@ function loadPreferences(): Preferences {
       maxSqlMB: [1, 100],
       maxResultRows: [1, 100000],
       logFiles: [1, 100],
+      diagnosticLogFiles: [1, 100],
+      diagnosticLogSizeMB: [1, 1000],
       logSizeMB: [1, 1000],
       gridZoom: [75, 200],
       hoverDelay: [0, 5000],
@@ -117,12 +133,14 @@ function loadPreferences(): Preferences {
 /** Persist preferences and synchronize the backend options used by future connections and queries. */
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [prefs, update] = useState(loadPreferences);
+  const pendingSync = useRef(Promise.resolve());
   useEffect(() => {
     localStorage.setItem("querydesk.preferences", JSON.stringify(prefs));
     if (!isTauri()) return;
-    call("set_preferences", { preferences: prefs }).catch((error) =>
-      console.error("[preferences]", error),
-    );
+    // Apply snapshots in order so rapid setting changes cannot restore an older snapshot.
+    pendingSync.current = pendingSync.current
+      .then(() => call<void>("set_preferences", { preferences: prefs }))
+      .catch((error) => console.error("[preferences]", error));
   }, [prefs]);
   /** Update one preference immediately. */
   function set<K extends keyof Preferences>(key: K, value: Preferences[K]) {
