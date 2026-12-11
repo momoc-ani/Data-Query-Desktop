@@ -851,3 +851,47 @@ input::placeholder {
 .connection-context-menu button svg {
   color: var(--accent);
 }
+
+.object-view-toggle {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.object-view-toggle button {
+  border: 0;
+  border-radius: 0;
+}
+.object-view-toggle button[aria-pressed="true"] {
+  background: var(--selected);
+}
+.object-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+}
+.object-card {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  justify-content: start;
+  gap: 3px 8px;
+  min-height: 58px;
+  text-align: left;
+}
+.object-card svg {
+  grid-row: span 2;
+  color: var(--accent);
+}
+.object-card span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.object-card small {
+  color: var(--muted);
+}
+.object-card.selected {
+  background: var(--selected);
+}

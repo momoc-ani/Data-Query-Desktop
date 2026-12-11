@@ -18,8 +18,11 @@ import {
   FunctionSquare,
   HardDrive,
   Info,
+  LayoutGrid,
+  List,
   Network,
   PanelLeft,
+  Pencil,
   Plug,
   Plus,
   RefreshCw,
@@ -134,6 +137,7 @@ function App() {
   const menuQueue = useRef(Promise.resolve());
   const [search, setSearch] = useState("");
   const [objectSearch, setObjectSearch] = useState("");
+  const [objectView, setObjectView] = useState<"list" | "cards">("list");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -953,12 +957,12 @@ function App() {
               </button>
               <button
                 className="icon-button"
-                title={t("structure")}
-                aria-label={t("structure")}
+                title={t("editStructure")}
+                aria-label={t("editStructure")}
                 disabled={!catalog || !object || busy}
                 onClick={() => object && openTable(object, sessionId, "structure")}
               >
-                <Settings2 size={15} />
+                <Pencil size={15} />
               </button>
               <button
                 className="icon-button"
@@ -1002,6 +1006,28 @@ function App() {
                 <RefreshCw size={15} />
               </button>
               <span className="toolbar-spacer" />
+              <div className="object-view-toggle" role="group" aria-label={t("objectView")}>
+                <button
+                  className="icon-button"
+                  title={t("listView")}
+                  aria-label={t("listView")}
+                  aria-pressed={objectView === "list"}
+                  disabled={!catalog}
+                  onClick={() => setObjectView("list")}
+                >
+                  <List size={15} />
+                </button>
+                <button
+                  className="icon-button"
+                  title={t("iconView")}
+                  aria-label={t("iconView")}
+                  aria-pressed={objectView === "cards"}
+                  disabled={!catalog}
+                  onClick={() => setObjectView("cards")}
+                >
+                  <LayoutGrid size={15} />
+                </button>
+              </div>
               <label className="search object-search">
                 <Search size={14} />
                 <input
@@ -1048,6 +1074,23 @@ function App() {
               </div>
             ) : catalog ||
             (currentProfile && !sessionId && groups[currentProfile.id]) ? (
+              catalog && objectView === "cards" ? (
+                <div className="grid-scroll object-cards">
+                  {visibleObjects.map((entry) => (
+                    <button
+                      className={`object-card ${object?.name === entry.name && object.schema === entry.schema ? "selected" : ""}`}
+                      key={`${entry.schema}.${entry.name}`}
+                      onClick={() => setObject(entry)}
+                      onDoubleClick={() => openTable(entry)}
+                    >
+                      {entry.kind === "view" ? <Eye size={18} /> : <Table2 size={18} />}
+                      <span>{entry.name}</span>
+                      <small>{entry.schema}</small>
+                    </button>
+                  ))}
+                  {!visibleObjects.length && <div className="empty">{t("noObjects")}</div>}
+                </div>
+              ) : (
               <div className="grid-scroll">
                 <table className="grid object-grid">
                   <thead>
@@ -1109,6 +1152,7 @@ function App() {
                   <div className="empty">{t("noObjects")}</div>
                 )}
               </div>
+              )
             ) : (
               <div className="empty start">
                 <Database size={36} />
