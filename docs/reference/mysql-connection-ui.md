@@ -66,6 +66,18 @@ QueryDesk macOS 调试包在同一服务器实测，勾选 SSL 后连接成功�
 - [QueryDesk SSL 连接成功](../screenshots/querydesk-mysql-ssl-native-success.png)
 - [QueryDesk 明文连接失败](../screenshots/querydesk-mysql-ssl-native-required.png)
 
+### 原版 CA 证书校验
+
+2026-12-13 在 Navicat Premium 18.0.6 第二实例，使用新建草稿连接本机 `127.0.0.1:43306` 的隔离 MySQL 8.4.13。服务器要求 TLS。三个场景均开启 SSL 和认证，客户端密钥和证书留空。
+
+| CA 文件 | 校验开关 | 原版结果 |
+| --- | --- | --- |
+| 签发服务器证书的 CA | 开启 | [连接成功](navicat-mysql-ca-valid.png) |
+| 将服务器叶证书填入 CA 字段 | 开启 | [连接失败，返回 2026](navicat-mysql-ca-invalid.png) |
+| 保留同一份服务器叶证书 | 关闭 | [连接成功](navicat-mysql-ca-unchecked.png) |
+
+QueryDesk 尝试将该开关接到 SQLx 0.8.6 的 `VerifyCa`。同一台服务器和正确 CA 下，实库回归报证书名称与 `127.0.0.1` 不匹配。当前 SQLx 的 rustls 适配层只处理 `NotValidForName`，锁定的 rustls 0.23.48 还会返回携带详情的名称校验错误。试接代码已撤回，待验证兼容的依赖版本后重试。验收使用原有证书和原有地址复测正确 CA，并确认错误 CA 仍被拒绝。
+
 ### SSH 密码认证
 
 SSH 开启，端口 22，密码认证，保存密码勾选。连接示意图显示 SSH Server。
