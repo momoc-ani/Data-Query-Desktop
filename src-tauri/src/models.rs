@@ -26,6 +26,9 @@ pub struct Profile {
 #[serde(rename_all = "camelCase", default)]
 pub struct MysqlSsl {
     pub use_ssl: bool,
+    // Profiles saved before the switch controlled transport have no explicit off setting.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub transport_configured: bool,
     pub use_authentication: bool,
     pub client_key: String,
     pub client_certificate: String,
@@ -35,9 +38,11 @@ pub struct MysqlSsl {
 }
 
 impl Default for MysqlSsl {
+    // Preserve the legacy transport policy unless the profile explicitly sets it.
     fn default() -> Self {
         Self {
             use_ssl: false,
+            transport_configured: false,
             use_authentication: false,
             client_key: String::new(),
             client_certificate: String::new(),

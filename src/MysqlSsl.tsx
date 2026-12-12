@@ -43,7 +43,7 @@ export function MysqlSsl({ value, chinese, disabled, change }: Props) {
   const authEnabled = settings.useSsl && settings.useAuthentication;
   return <div className="mysql-ssl-panel">
     <label className="mysql-ssl-toggle"><input type="checkbox" checked={settings.useSsl} disabled={disabled}
-      onChange={(event) => update("useSsl", event.target.checked)} />{labels.ssl}</label>
+      onChange={(event) => change({ ...settings, useSsl: event.target.checked, transportConfigured: true })} />{labels.ssl}</label>
     <div className="mysql-ssl-card">
       <label className="mysql-ssl-toggle"><input type="checkbox" checked={settings.useAuthentication}
         disabled={disabled || !settings.useSsl} onChange={(event) => update("useAuthentication", event.target.checked)} />{labels.auth}</label>

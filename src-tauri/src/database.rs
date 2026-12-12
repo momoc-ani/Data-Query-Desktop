@@ -20,6 +20,36 @@ pub async fn connect(
     connect_configured(profile, password, database, false).await
 }
 
+// Map the observed SSL switch to transport modes while preserving existing profile defaults.
+fn mysql_ssl_mode(ssl: &MysqlSsl, verify: bool) -> Result<sqlx::mysql::MySqlSslMode, String> {
+    use sqlx::mysql::MySqlSslMode;
+
+    if ssl.use_ssl
+        && ssl.use_authentication
+        && (ssl.verify_server_certificate
+            || !ssl.client_key.is_empty()
+            || !ssl.client_certificate.is_empty()
+            || !ssl.ca_certificate.is_empty()
+            || !ssl.specified_cipher.is_empty())
+    {
+        return Err("MySQL SSL certificate and cipher options are not supported yet".into());
+    }
+    if ssl.transport_configured && !ssl.use_ssl {
+        if verify {
+            return Err("Enable MySQL SSL or turn off certificate verification in Settings".into());
+        }
+        return Ok(MySqlSslMode::Disabled);
+    }
+    if verify {
+        return Ok(MySqlSslMode::VerifyIdentity);
+    }
+    Ok(if ssl.use_ssl {
+        MySqlSslMode::Required
+    } else {
+        MySqlSslMode::Preferred
+    })
+}
+
 // Apply certificate verification to a newly opened database session.
 pub async fn connect_configured(
     profile: &Profile,
@@ -48,11 +78,7 @@ pub async fn connect_configured(
                 .port(profile.port)
                 .username(&profile.username)
                 .password(password)
-                .ssl_mode(if verify {
-                    sqlx::mysql::MySqlSslMode::VerifyIdentity
-                } else {
-                    sqlx::mysql::MySqlSslMode::Preferred
-                });
+                .ssl_mode(mysql_ssl_mode(&profile.mysql_ssl, verify)?);
             if !name.is_empty() {
                 options = options.database(name);
             }
@@ -652,6 +678,57 @@ mod tests {
     #[ignore = "requires an isolated MySQL instance"]
     fn mysql_local_smoke() {
         tauri::async_runtime::block_on(verify_local_server("mysql", "QUERYDESK_TEST_MYSQL_PORT"));
+    }
+
+    // Verify a TLS-only server rejects explicit plaintext and negotiates a cipher with SSL enabled.
+    #[test]
+    #[ignore = "requires an isolated MySQL server with require_secure_transport enabled"]
+    fn mysql_tls_local_smoke() {
+        tauri::async_runtime::block_on(async {
+            let mut profile = Profile {
+                id: "tls-probe".into(),
+                name: "Local TLS test".into(),
+                kind: "mysql".into(),
+                host: "127.0.0.1".into(),
+                port: std::env::var("QUERYDESK_TEST_MYSQL_PORT")
+                    .unwrap()
+                    .parse()
+                    .unwrap(),
+                username: "querydesk".into(),
+                database: "querydesk".into(),
+                path: String::new(),
+                remarks: String::new(),
+                mysql_databases: MysqlDatabaseList::default(),
+                mysql_advanced: MysqlAdvanced::default(),
+                mysql_ssl: MysqlSsl::default(),
+            };
+            let password = "querydesk-test";
+            // Existing profiles should still connect to TLS-only servers through Preferred mode.
+            connect(&profile, password, None)
+                .await
+                .unwrap()
+                .close()
+                .await;
+            profile.mysql_ssl.transport_configured = true;
+            let Err(error) = connect(&profile, password, None).await else {
+                panic!("TLS-only server accepted plaintext");
+            };
+            assert!(error.contains("3159"), "{error}");
+            assert!(mysql_ssl_mode(&profile.mysql_ssl, true).is_err());
+            profile.mysql_ssl.use_ssl = true;
+            let db = connect(&profile, password, None).await.unwrap();
+            let result = db
+                .query("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
+                .await
+                .unwrap();
+            assert!(result[0].rows[0][1]
+                .as_str()
+                .is_some_and(|cipher| !cipher.is_empty()));
+            db.close().await;
+            profile.mysql_ssl.use_authentication = true;
+            profile.mysql_ssl.verify_server_certificate = true;
+            assert!(mysql_ssl_mode(&profile.mysql_ssl, false).is_err());
+        });
     }
 
     // Verify paging, views, composite keys, parameter binding, NULL and transaction rollback on SQLite.

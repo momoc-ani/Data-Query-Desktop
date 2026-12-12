@@ -48,7 +48,23 @@ SSL、认证和 CA 校验均勾选，证书路径留空。此图记录控件布�
 
 在第二个实例中填写不存在的客户端密钥路径 `/tmp/querydesk-missing-client-key.pem`，然后关闭 `Use SSL`：认证开关、证书输入框和 CA 校验会全部禁用，但已填写的路径仍保留；重新打开 SSL 后，认证和证书字段恢复可编辑。该状态本轮通过原版窗口逐步操作核实。
 
-点击 `Test Connection` 时，原版没有先对不存在的证书路径弹出单独的文件错误，而是继续执行连接，并在窗口底部显示 `Test Failed 2002 - Can't connect to server on '127.0.0.1' (36)`。证书文件校验和 TLS 握手仍未完成，不能据此推断后端校验规则。
+点击 `Test Connection` 时，原版没有先对不存在的证书路径弹出单独的文件错误，而是继续执行连接，并在窗口底部显示 `Test Failed 2002 - Can't connect to server on '127.0.0.1' (36)`。这个结果只覆盖服务未连通的情况。实际握手结果见下一节。
+
+### MySQL 8.4.13 本机 TLS 实测
+
+2026-12-12 在 Navicat Premium 18.0.6 第二实例中使用 `127.0.0.1:43306` 的临时容器，服务器开启 `require_secure_transport`。测试只使用新建草稿，完成后取消。
+
+| 原版操作 | 结果 | 窗口截图 |
+| --- | --- | --- |
+| SSL 开启，认证关闭 | Connection Successful，显示服务器版本 | [SSL 成功](navicat-mysql-ssl-local-success.png) |
+| 关闭 SSL，重试 | Test Failed 3159，服务器拒绝明文 | [拒绝明文](navicat-mysql-ssl-local-required.png) |
+| SSL 与认证开启，填写不存在的客户端密钥 | Test Failed 2026，No such file or directory | [密钥不存在](navicat-mysql-ssl-local-missing-key.png) |
+| 清空密钥，勾选 CA 校验，CA 路径留空 | 连接成功。单凭成功无法判断证书是否经过验证 | [CA 为空](navicat-mysql-ssl-local-empty-ca.png) |
+
+QueryDesk macOS 调试包在同一服务器实测，勾选 SSL 后连接成功，取消勾选后收到 3159。Rust 回归同时检查会话已协商加密。旧配置沿用已有传输策略，只有新建连接或手动切换 SSL 的配置才使用显式开关。启用尚未接入的证书选项会返回错误。原版成功横条还显示服务器版本，QueryDesk 当前显示「连接成功」。
+
+- [QueryDesk SSL 连接成功](../screenshots/querydesk-mysql-ssl-native-success.png)
+- [QueryDesk 明文连接失败](../screenshots/querydesk-mysql-ssl-native-required.png)
 
 ### SSH 密码认证
 

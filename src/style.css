@@ -962,6 +962,7 @@ input::placeholder {
   color: #dc4444;
   background: var(--bg);
 }
+.connection-line > .connection-ssl-lock { top: -25px; color: var(--muted); }
 .mysql-connection-dialog .connection-form-body {
   flex: 1;
   min-height: 0;

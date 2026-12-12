@@ -20,6 +20,7 @@ export interface MysqlAdvanced {
 }
 export interface MysqlSsl {
   useSsl: boolean;
+  transportConfigured?: boolean;
   useAuthentication: boolean;
   clientKey: string;
   clientCertificate: string;

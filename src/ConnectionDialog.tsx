@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, Database, FolderOpen, X } from "lucide-react";
+import { AlertTriangle, Database, FolderOpen, LockKeyhole, X } from "lucide-react";
 import { call, defaultMysqlAdvanced, defaultMysqlSsl, drivers, type Kind, type Profile } from "./api";
 import type { Locale, Translate } from "./i18n";
 import { ConnectionUriDialog } from "./ConnectionUriDialog";
@@ -20,7 +20,7 @@ const defaults: Profile = {
   path: "",
   remarks: "",
   mysqlAdvanced: defaultMysqlAdvanced,
-  mysqlSsl: defaultMysqlSsl,
+  mysqlSsl: { ...defaultMysqlSsl, transportConfigured: true },
 };
 /** Build driver defaults shared by type selection and URI import. */
 function newProfile(kind: Kind): Profile {
@@ -269,7 +269,10 @@ function ConnectionForm({
             </div>
             <div className={`connection-diagram ${failed ? "failed" : ""}`} aria-hidden="true">
               <div><Database size={36} strokeWidth={1.3} /><span>QueryDesk</span></div>
-              <span className="connection-line">{failed && <AlertTriangle size={14} />}</span>
+              <span className="connection-line">
+                {profile.mysqlSsl?.useSsl && <LockKeyhole className="connection-ssl-lock" size={14} />}
+                {failed && <AlertTriangle size={14} />}
+              </span>
               <div><Database size={36} strokeWidth={1.3} /><span>{t("database")}</span></div>
             </div>
           </>
