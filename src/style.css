@@ -1191,6 +1191,23 @@ input::placeholder {
 .initial-query-field { display: flex; gap: 3px; }
 .initial-query-field input { flex: 1; min-width: 0; }
 .advanced-compatibility { justify-self: start; }
+.mysql-connection-dialog .connection-ssl {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.mysql-connection-dialog .connection-ssl[hidden] { display: none; }
+.mysql-ssl-panel { width: min(660px, 100%); padding-top: 2px; }
+.mysql-ssl-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mysql-ssl-toggle input { width: 16px; min-height: 16px; margin: 0; }
+.mysql-ssl-card { margin-top: 14px; padding: 17px 20px 22px; border: 1px solid var(--border); border-radius: 5px; }
+.mysql-ssl-fields { display: grid; grid-template-columns: minmax(150px, 190px) minmax(240px, 1fr); align-items: center; gap: 6px 8px; margin-top: 6px; }
+.mysql-ssl-fields > label:not(.mysql-ssl-toggle) { text-align: right; }
+.mysql-ssl-fields input { width: 100%; min-height: 24px; box-sizing: border-box; }
+.mysql-ssl-path { display: flex; gap: 3px; min-width: 0; }
+.mysql-ssl-path input { flex: 1; min-width: 0; }
+.mysql-ssl-path button { width: 24px; padding: 2px; }
+.mysql-ssl-verify { grid-column: 2; }
 .initial-query-dialog {
   width: min(640px, calc(100vw - 32px));
   height: min(480px, calc(100vh - 32px));

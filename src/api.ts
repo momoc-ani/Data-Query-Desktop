@@ -18,6 +18,19 @@ export interface MysqlAdvanced {
   compression: boolean; autoConnect: boolean; socketEnabled: boolean; socketPath: string;
   sessionLimitEnabled: boolean; sessionLimit: number; initialQueries: string;
 }
+export interface MysqlSsl {
+  useSsl: boolean;
+  useAuthentication: boolean;
+  clientKey: string;
+  clientCertificate: string;
+  caCertificate: string;
+  verifyServerCertificate: boolean;
+  specifiedCipher: string;
+}
+export const defaultMysqlSsl: MysqlSsl = {
+  useSsl: false, useAuthentication: false, clientKey: "", clientCertificate: "",
+  caCertificate: "", verifyServerCertificate: false, specifiedCipher: "",
+};
 export const defaultMysqlAdvanced: MysqlAdvanced = {
   characterSet: "Auto", encoding: "65001 - [utf-8] Unicode (UTF-8)",
   keepaliveEnabled: false, keepaliveSeconds: 240,
@@ -40,6 +53,7 @@ export interface Profile {
   remarks?: string;
   mysqlDatabases?: MysqlDatabaseList;
   mysqlAdvanced?: MysqlAdvanced;
+  mysqlSsl?: MysqlSsl;
 }
 export interface DbObject {
   name: string;

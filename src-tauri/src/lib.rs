@@ -381,6 +381,7 @@ async fn create_sample(state: tauri::State<'_, AppState>) -> Result<Profile, Str
         remarks: String::new(),
         mysql_databases: MysqlDatabaseList::default(),
         mysql_advanced: MysqlAdvanced::default(),
+        mysql_ssl: MysqlSsl::default(),
         path: state
             .directory
             .join("sample.sqlite")

@@ -18,6 +18,34 @@ pub struct Profile {
     pub mysql_databases: MysqlDatabaseList,
     #[serde(default)]
     pub mysql_advanced: MysqlAdvanced,
+    #[serde(default)]
+    pub mysql_ssl: MysqlSsl,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MysqlSsl {
+    pub use_ssl: bool,
+    pub use_authentication: bool,
+    pub client_key: String,
+    pub client_certificate: String,
+    pub ca_certificate: String,
+    pub verify_server_certificate: bool,
+    pub specified_cipher: String,
+}
+
+impl Default for MysqlSsl {
+    fn default() -> Self {
+        Self {
+            use_ssl: false,
+            use_authentication: false,
+            client_key: String::new(),
+            client_certificate: String::new(),
+            ca_certificate: String::new(),
+            verify_server_certificate: false,
+            specified_cipher: String::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

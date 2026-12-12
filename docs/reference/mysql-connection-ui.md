@@ -44,6 +44,12 @@ SSL、认证和 CA 校验均勾选，证书路径留空。此图记录控件布�
 
 ![SSL 与认证开启](navicat-mysql-ssl-enabled.png)
 
+### SSL 关闭后的值保留
+
+在第二个实例中填写不存在的客户端密钥路径 `/tmp/querydesk-missing-client-key.pem`，然后关闭 `Use SSL`：认证开关、证书输入框和 CA 校验会全部禁用，但已填写的路径仍保留；重新打开 SSL 后，认证和证书字段恢复可编辑。该状态本轮通过原版窗口逐步操作核实。
+
+点击 `Test Connection` 时，原版没有先对不存在的证书路径弹出单独的文件错误，而是继续执行连接，并在窗口底部显示 `Test Failed 2002 - Can't connect to server on '127.0.0.1' (36)`。证书文件校验和 TLS 握手仍未完成，不能据此推断后端校验规则。
+
 ### SSH 密码认证
 
 SSH 开启，端口 22，密码认证，保存密码勾选。连接示意图显示 SSH Server。

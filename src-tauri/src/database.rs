@@ -588,6 +588,7 @@ mod tests {
             remarks: String::new(),
             mysql_databases: MysqlDatabaseList::default(),
             mysql_advanced: MysqlAdvanced::default(),
+            mysql_ssl: MysqlSsl::default(),
             path: String::new(),
         };
         if kind == "mysql" {
