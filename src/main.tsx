@@ -120,7 +120,7 @@ function App() {
   const [dirtyTables, setDirtyTables] = useState<Record<string, boolean>>({});
   const [treeFields, setTreeFields] = useState<Record<string, string[]>>({});
   const [active, setActive] = useState("");
-  const draggedTab = useRef<string | undefined>(undefined);
+  const draggedTab = useRef<{ id: string; pointerId: number; x: number } | undefined>(undefined);
   const [dialog, setDialog] = useState<{ profile?: Profile; password?: string }>();
   const [connectionMenu, setConnectionMenu] = useState<{
     profile: Profile;
@@ -686,30 +686,40 @@ function App() {
     setObject(undefined);
   }
 
-  /** Move the dragged document beside the drop target and activate it. */
-  function dropWorkspaceTab(event: React.DragEvent<HTMLDivElement>, targetId: string) {
-    const sourceId = draggedTab.current;
-    if (!sourceId || sourceId === targetId) return;
-    event.preventDefault();
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const after = event.clientX >= bounds.left + bounds.width / 2;
-    setTabs((current) => {
-      const source = current.find(({ id }) => id === sourceId);
-      if (!source) return current;
-      const reordered = current.filter(({ id }) => id !== sourceId);
-      const target = reordered.findIndex(({ id }) => id === targetId);
-      if (target < 0) return current;
-      reordered.splice(target + Number(after), 0, source);
-      return reordered;
-    });
-    setActive(sourceId);
+  /** Capture the pointer on the tab so drag events stay inside the WebView. */
+  function startWorkspaceTabDrag(event: React.PointerEvent<HTMLButtonElement>, id: string) {
+    if (event.button !== 0 || tabs.length < 2) return;
+    draggedTab.current = { id, pointerId: event.pointerId, x: event.clientX };
+    event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  /** Keep the browser drag payload local to the tab interaction. */
-  function startWorkspaceTabDrag(event: React.DragEvent<HTMLButtonElement>, id: string) {
-    draggedTab.current = id;
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("application/x-querydesk-tab", id);
+  /** Move a tab before or after the document beneath the released pointer. */
+  function dropWorkspaceTab(event: React.PointerEvent<HTMLButtonElement>) {
+    const source = draggedTab.current;
+    if (!source || source.pointerId !== event.pointerId) return;
+    draggedTab.current = undefined;
+    if (Math.abs(event.clientX - source.x) < 5) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>("[data-workspace-tab]");
+    const targetId = target?.dataset.workspaceTab;
+    if (!target || !targetId || source.id === targetId) return;
+    const bounds = target.getBoundingClientRect();
+    const after = event.clientX >= bounds.left + bounds.width / 2;
+    setTabs((current) => {
+      const moved = current.find(({ id }) => id === source.id);
+      if (!moved) return current;
+      const reordered = current.filter(({ id }) => id !== source.id);
+      const index = reordered.findIndex(({ id }) => id === targetId);
+      if (index < 0) return current;
+      reordered.splice(index + Number(after), 0, moved);
+      return reordered;
+    });
+    setActive(source.id);
+  }
+
+  /** Release the pending drag when the WebView cancels pointer capture. */
+  function cancelWorkspaceTabDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (draggedTab.current?.pointerId === event.pointerId) draggedTab.current = undefined;
   }
 
   /** Cycle through Objects and the open document tabs in their visual order. */
@@ -1145,19 +1155,13 @@ function App() {
                   <div
                     className={`workspace-tab ${active === tab.id ? "selected" : ""}`}
                     key={tab.id}
-                    onDragOver={(event) => {
-                      if (draggedTab.current && draggedTab.current !== tab.id) {
-                        event.preventDefault();
-                        event.dataTransfer.dropEffect = "move";
-                      }
-                    }}
-                    onDrop={(event) => dropWorkspaceTab(event, tab.id)}
+                    data-workspace-tab={tab.id}
                   >
                     <button
                       role="tab"
-                      draggable={tabs.length > 1}
-                      onDragStart={(event) => startWorkspaceTabDrag(event, tab.id)}
-                      onDragEnd={() => { draggedTab.current = undefined; }}
+                      onPointerDown={(event) => startWorkspaceTabDrag(event, tab.id)}
+                      onPointerUp={dropWorkspaceTab}
+                      onLostPointerCapture={cancelWorkspaceTabDrag}
                       aria-selected={active === tab.id}
                       aria-label={unsaved ? `${title} · ${t("unsavedQuery")}` : title}
                       title={title}

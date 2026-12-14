@@ -33,7 +33,7 @@ export interface DesktopMenuState {
   activeTab: string;
 }
 
-/** Update existing native menu items without rebuilding the menu resources. */
+/** Synchronize the native menu with the current workbench state. */
 export interface DesktopMenuController {
   update(state: DesktopMenuState): Promise<void>;
 }
@@ -110,21 +110,54 @@ export async function installDesktopMenu(
     ...command("next-tab", "Select Next Tab", "选择下一个选项卡", "CmdOrCtrl+Shift+BracketRight"),
     enabled: state.workspaceTabs.length > 1,
   });
-  const windowMenu = await Submenu.new({
-    text: label("Window", "窗口"),
-    items: [
-      ...(!linux ? [
-        { item: "Minimize", text: label("Minimize", "最小化") } as const,
-        { item: "Maximize", text: label("Zoom", "缩放") } as const,
-        { item: "CloseWindow", text: label("Close Window", "关闭窗口") } as const,
+  /** Build a Window submenu in order before macOS adds its own window entries. */
+  function createWindowMenu(tabs: CheckMenuItem[] = []) {
+    return Submenu.new({
+      text: label("Window", "窗口"),
+      items: [
+        ...(!linux ? [
+          { item: "Minimize", text: label("Minimize", "最小化") } as const,
+          { item: "Maximize", text: label("Zoom", "缩放") } as const,
+          { item: "CloseWindow", text: label("Close Window", "关闭窗口") } as const,
+          separator,
+        ] : []),
+        previousTab,
+        nextTab,
         separator,
-      ] : []),
-      previousTab,
-      nextTab,
-      separator,
-    ],
-  });
+        ...tabs,
+      ],
+    });
+  }
+  let windowMenu = await createWindowMenu();
   const windowTabs = new Map<string, { item: CheckMenuItem; title: string }>();
+
+  /** Create a native check item that selects its associated workspace tab. */
+  function createWindowTab(id: string, title: string, activeTab: string) {
+    return CheckMenuItem.new({
+      id: `workspace-tab:${id}`,
+      text: title,
+      checked: id === activeTab,
+      action: () => dispatch({ selectTab: id }),
+    });
+  }
+
+  /** Rebuild the macOS submenu before AppKit inserts its own window entries. */
+  async function replaceMacWindowMenu(menu: Menu, position: number, next: DesktopMenuState) {
+    const ordered = new Map<string, { item: CheckMenuItem; title: string }>();
+    for (const { id, title } of next.workspaceTabs) {
+      ordered.set(id, windowTabs.get(id) ?? { item: await createWindowTab(id, title, next.activeTab), title });
+    }
+    const replacement = await createWindowMenu([...ordered.values()].map(({ item }) => item));
+    await menu.remove(windowMenu);
+    await menu.insert(replacement, position);
+    await replacement.setAsWindowsMenuForNSApp();
+    await windowMenu.close();
+    windowMenu = replacement;
+    const removed = [...windowTabs].filter(([id]) => !ordered.has(id));
+    windowTabs.clear();
+    for (const [id, entry] of ordered) windowTabs.set(id, entry);
+    await Promise.all(removed.map(([, entry]) => entry.item.close()));
+  }
 
   /** Keep Window entries in the same order as the open workspace tabs. */
   async function updateWindowTabs(next: DesktopMenuState) {
@@ -140,13 +173,7 @@ export async function installDesktopMenu(
       const checked = id === next.activeTab;
       const entry = windowTabs.get(id);
       if (!entry) {
-        // Refresh after every selection because a native check item may toggle its own check mark.
-        const item = await CheckMenuItem.new({
-          id: `workspace-tab:${id}`,
-          text: title,
-          checked,
-          action: () => dispatch({ selectTab: id }),
-        });
+        const item = await createWindowTab(id, title, next.activeTab);
         try {
           await windowMenu.append(item);
         } catch (error) {
@@ -190,8 +217,7 @@ export async function installDesktopMenu(
       },
     ],
   });
-  const menu = await Menu.new({
-    items: [
+  const menuItems: NonNullable<NonNullable<Parameters<typeof Menu.new>[0]>["items"]> = [
       ...(mac
         ? [
             {
@@ -328,10 +354,9 @@ export async function installDesktopMenu(
           command("history-log", "History Log", "历史日志", "Shift+CmdOrCtrl+H"),
         ],
       },
-      windowMenu,
-      helpMenu,
-    ],
-  });
+  ];
+  const windowMenuPosition = menuItems.length;
+  const menu = await Menu.new({ items: [...menuItems, windowMenu, helpMenu] });
   const previous = linux
     ? await menu.setAsWindowMenu()
     : await menu.setAsAppMenu();
@@ -343,6 +368,10 @@ export async function installDesktopMenu(
   return {
     /** Refresh native check marks and toolbar wording after a display option changes. */
     async update(next: DesktopMenuState) {
+      const currentIds = [...windowTabs.keys()];
+      const macOrderChanged = mac && (currentIds.length !== next.workspaceTabs.length ||
+        currentIds.some((id, index) => next.workspaceTabs[index]?.id !== id));
+      if (macOrderChanged) await replaceMacWindowMenu(menu, windowMenuPosition, next);
       await updateWindowTabs(next);
       await Promise.all([
         navigationPane.setChecked(next.navigationVisible),

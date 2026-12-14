@@ -369,6 +369,7 @@ input::placeholder {
 }
 .workspace-tab button:first-child {
   min-width: 0;
+  user-select: none;
 }
 .workspace-tab-label {
   min-width: 0;
