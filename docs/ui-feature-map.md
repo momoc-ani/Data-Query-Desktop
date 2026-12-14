@@ -38,3 +38,11 @@ QueryDesk 继续使用浅色、深色和跟随系统三个模式。首轮对照�
 - QueryDesk [浏览器模拟截图](screenshots/querydesk-workbench-query-side-zh.png)
 
 QueryDesk 从已打开的表或查询标签新建查询时预选标签对应的数据库。结果布局以标签为单位，下方为默认布局。macOS 使用独立调试包与真实 SQLite 样例库验证选库、双击开表、查询预选、执行及切换布局后保留结果。浏览器模拟回归和 Rust SQLite 工作台测试也已通过。连接与数据库分开的选择器、表数据的筛选和排序界面列入后续对照。
+
+### 查询连接与数据库选择
+
+2026-12-14 在 Navicat Premium macOS 试用实例核对了查询工具栏上的两个选择器。连接菜单列出已保存连接，第二个菜单列出当前连接的数据库并提供搜索。用隔离 MySQL 连接在 `querydesk` 和 `performance_schema` 间切换时，编辑器内容和原结果标签均保留。
+
+QueryDesk 已拆分连接和数据库选择。已打开的目录会被复用，需要时才加载数据库列表和对应会话。选择新连接时，默认选中配置中指定的可用数据库，或唯一可选的数据库。存在多个候选且未配置默认库时，由用户选库后再启用运行按钮。浏览器模拟验收覆盖换连接、换库、失败后恢复原选择，以及下一次查询发到当前库。原版菜单内搜索和 QueryDesk 桌面实机切库待验证。
+
+- [原版查询工具栏](reference/navicat-query-context-toolbar.png) · [原版数据库菜单](reference/navicat-query-database-picker.png) · [QueryDesk 查询工具栏](screenshots/querydesk-query-context-zh.png)

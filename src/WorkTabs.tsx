@@ -24,6 +24,7 @@ import {
   type DbObject,
   type Field,
   type Kind,
+  type Profile,
   type Result,
   type Saved,
 } from "./api";
@@ -41,6 +42,7 @@ export interface QueryTab {
   name: string;
   sql: string;
   session: string;
+  profile?: string;
 }
 export interface TableTab {
   type: "table";
@@ -181,14 +183,20 @@ export function QueryWorkspace({
   t,
   tab,
   update,
-  connections,
+  catalog,
+  profiles,
+  databases,
+  changeContext,
   dark,
   saved,
 }: {
   t: Translate;
   tab: QueryTab;
   update: (tab: QueryTab) => void;
-  connections: ConnectionOption[];
+  catalog?: ConnectionOption & { database: string };
+  profiles: Pick<Profile, "id" | "name">[];
+  databases: string[];
+  changeContext: (tabId: string, profile: string, database?: string) => Promise<void>;
   dark: boolean;
   saved: (query: Saved) => void;
 }) {
@@ -202,7 +210,10 @@ export function QueryWorkspace({
   const [failed, setFailed] = useState(false);
   const [naming, setNaming] = useState(false);
   const [draftName, setDraftName] = useState("");
-  const connection = connections.find((c) => c.id === tab.session);
+  const [changingContext, setChangingContext] = useState(false);
+  const [contextError, setContextError] = useState("");
+  const connection = catalog;
+  const profile = profiles.find((entry) => entry.id === tab.profile);
   const sqlEditor = useSqlEditor(tab.sql, prefs, dark, connection);
   const extensions = useMemo(() => {
     return [
@@ -251,13 +262,26 @@ export function QueryWorkspace({
     }
   }
 
+  /** Load the chosen context without replacing the current SQL or result tabs. */
+  async function selectContext(profileId: string, database?: string) {
+    setChangingContext(true);
+    setContextError("");
+    try {
+      await changeContext(tab.id, profileId, database);
+    } catch (error) {
+      setContextError(String(error));
+    } finally {
+      setChangingContext(false);
+    }
+  }
+
   /** Run selected SQL when present, otherwise execute the entire editor. */
   async function run() {
     const state = editor.current?.view?.state;
     const range = state?.selection.main;
     const sql =
       range && !range.empty ? state!.sliceDoc(range.from, range.to) : tab.sql;
-    if (busy || !connection || !sql.trim()) return;
+    if (busy || changingContext || !connection || !sql.trim()) return;
     setBusy(true);
     setFailed(false);
     setMessage("");
@@ -371,26 +395,36 @@ export function QueryWorkspace({
       )}
       <div className="action-bar">
         <select
+          className="query-context-select"
           aria-label={t("connection")}
-          value={connection?.id ?? ""}
-          onChange={(e) => update({ ...tab, session: e.target.value })}
+          value={profile?.id ?? ""}
+          disabled={busy || changingContext}
+          onChange={(event) => void selectContext(event.target.value)}
         >
           <option value="">{t("selectConnection")}</option>
-          {connections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
+          {profiles.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        </select>
+        <select
+          className="query-context-select"
+          aria-label={t("database")}
+          value={catalog?.database ?? ""}
+          disabled={busy || changingContext || !profile || !databases.length}
+          onChange={(event) => profile && void selectContext(profile.id, event.target.value)}
+        >
+          <option value="" disabled>{t("selectDatabase")}</option>
+          {databases.map((database) => <option key={database}>{database}</option>)}
         </select>
         <button
           className="run"
-          disabled={busy || !connection || !tab.sql.trim()}
+          disabled={busy || changingContext || !connection || !tab.sql.trim()}
           onClick={() => void run()}
         >
           <Play size={14} />
           {t("run")}
         </button>
       </div>
+      {changingContext && <div className="connection-message" role="status">{t("busy")}</div>}
+      {contextError && <div className="connection-message error" role="alert">{contextError}</div>}
       <div className="query-body" data-result-layout={resultLayout}>
         <div
           className="editor"

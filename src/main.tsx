@@ -321,12 +321,14 @@ function App() {
       : "");
   }
 
-  /** Open a specific database and populate its catalog panel and tree. */
-  async function loadCatalog(
+  /** Load a database session and cache its catalog for the object tree and SQL editor. */
+  async function ensureCatalog(
     profile: Profile,
     database: string,
     password?: string,
   ) {
+    const cached = Object.values(catalogs).find((entry) => entry.profile === profile.id && entry.database === database);
+    if (cached) return cached.id;
     const id = await call<string>("open_connection", {
       profile,
       password: password ?? await profilePassword(profile),
@@ -344,6 +346,12 @@ function App() {
         objects,
       },
     }));
+    return id;
+  }
+
+  /** Open a database from the object tree and show its catalog. */
+  async function loadCatalog(profile: Profile, database: string, password?: string) {
+    const id = await ensureCatalog(profile, database, password);
     setExpanded((all) => ({ ...all, [id]: true }));
     setSessionId(id);
     setProfileId(profile.id);
@@ -352,8 +360,8 @@ function App() {
     setSection("tables");
   }
 
-  /** Connect to a profile and list its databases before choosing the initial catalog. */
-  async function connect(
+  /** Open a connection and read its configured or server-provided database list. */
+  async function loadDatabaseList(
     profile: Profile,
     password?: string,
   ) {
@@ -370,6 +378,13 @@ function App() {
       ? custom.map((entry) => entry.name)
       : await call<string[]>("list_databases", { id });
     setGroups((all) => ({ ...all, [profile.id]: { databases, open: true } }));
+    return { databases, custom };
+  }
+
+  /** Open a profile from the tree and select its configured startup database. */
+  async function connect(profile: Profile, password?: string) {
+    password ??= await profilePassword(profile);
+    const { custom } = await loadDatabaseList(profile, password);
     setProfileId(profile.id);
     setActive("");
     setSessionId("");
@@ -402,6 +417,8 @@ function App() {
         Object.entries(all).filter(([, c]) => c.profile !== profile.id),
       ),
     );
+    setTabs((all) => all.map((tab) => tab.type === "query" && tab.profile === profile.id
+      ? { ...tab, profile: undefined, session: "" } : tab));
     if (catalog?.profile === profile.id) setSessionId("");
     setStatus(t("disconnected"));
   }
@@ -470,8 +487,10 @@ function App() {
   /** Open a query in the active tab’s database or the selected object catalog. */
   function newQuery(query?: Saved) {
     const id = query?.id ?? crypto.randomUUID();
-    const activeSession = tabs.find((tab) => tab.id === active)?.session;
-    const querySession = activeSession && catalogs[activeSession] ? activeSession : sessionId;
+    const activeTab = tabs.find((tab) => tab.id === active);
+    const activeCatalog = activeTab ? catalogs[activeTab.session] : catalog;
+    const queryProfile = activeTab?.type === "query" ? activeTab.profile : activeCatalog?.profile;
+    const selectedProfile = activeTab || !groups[profileId]?.open ? queryProfile : queryProfile ?? profileId;
     setTabs((all) =>
       all.some((tab) => tab.id === id)
         ? all
@@ -482,11 +501,26 @@ function App() {
               id,
               name: query?.name ?? "",
               sql: query?.sql ?? "",
-              session: querySession,
+              session: activeCatalog?.id ?? "",
+              profile: selectedProfile,
             },
           ],
     );
     setActive(id);
+  }
+
+  /** Switch a query's connection or database while preserving edits made during loading. */
+  async function changeQueryContext(tabId: string, nextProfile: string, database?: string) {
+    const profile = profiles.find((entry) => entry.id === nextProfile);
+    let session = "";
+    if (profile) {
+      const databases = groups[profile.id]?.databases ?? (await loadDatabaseList(profile)).databases;
+      const selected = database ?? (databases.includes(profile.database)
+        ? profile.database : databases.length === 1 ? databases[0] : undefined);
+      if (selected) session = await ensureCatalog(profile, selected);
+    }
+    setTabs((all) => all.map((entry) => entry.id === tabId && entry.type === "query"
+      ? { ...entry, session, profile: profile?.id } : entry));
   }
 
   /** Patch a workspace tab without affecting any other tab. */
@@ -1259,7 +1293,10 @@ function App() {
                   t={t}
                   tab={tab}
                   update={updateTab}
-                  connections={Object.values(catalogs)}
+                  catalog={catalogs[tab.session]}
+                  profiles={profiles}
+                  databases={groups[tab.profile ?? ""]?.databases ?? []}
+                  changeContext={changeQueryContext}
                   dark={dark}
                   saved={querySaved}
                 />

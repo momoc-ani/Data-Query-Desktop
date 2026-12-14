@@ -425,6 +425,10 @@ input::placeholder {
 .table-workspace {
   flex: 1;
 }
+.query-context-select {
+  width: 165px;
+  flex: 0 1 165px;
+}
 .query-layout-options {
   display: flex;
   gap: 4px;
