@@ -26,13 +26,13 @@ fn mysql_ssl_mode(ssl: &MysqlSsl, verify: bool) -> Result<sqlx::mysql::MySqlSslM
 
     if ssl.use_ssl
         && ssl.use_authentication
-        && (ssl.verify_server_certificate
-            || !ssl.client_key.is_empty()
+        && (!ssl.client_key.is_empty()
             || !ssl.client_certificate.is_empty()
-            || !ssl.ca_certificate.is_empty()
             || !ssl.specified_cipher.is_empty())
     {
-        return Err("MySQL SSL certificate and cipher options are not supported yet".into());
+        return Err(
+            "MySQL SSL client certificates and custom ciphers are not supported yet".into(),
+        );
     }
     if ssl.transport_configured && !ssl.use_ssl {
         if verify {
@@ -40,14 +40,25 @@ fn mysql_ssl_mode(ssl: &MysqlSsl, verify: bool) -> Result<sqlx::mysql::MySqlSslM
         }
         return Ok(MySqlSslMode::Disabled);
     }
+    if mysql_verifies_ca(ssl) && ssl.ca_certificate.trim().is_empty() {
+        return Err("Choose a CA certificate to verify the MySQL server".into());
+    }
     if verify {
         return Ok(MySqlSslMode::VerifyIdentity);
+    }
+    if mysql_verifies_ca(ssl) {
+        return Ok(MySqlSslMode::VerifyCa);
     }
     Ok(if ssl.use_ssl {
         MySqlSslMode::Required
     } else {
         MySqlSslMode::Preferred
     })
+}
+
+// Use the profile CA only when all three SSL verification controls are active.
+fn mysql_verifies_ca(ssl: &MysqlSsl) -> bool {
+    ssl.use_ssl && ssl.use_authentication && ssl.verify_server_certificate
 }
 
 // Apply certificate verification to a newly opened database session.
@@ -79,6 +90,9 @@ pub async fn connect_configured(
                 .username(&profile.username)
                 .password(password)
                 .ssl_mode(mysql_ssl_mode(&profile.mysql_ssl, verify)?);
+            if mysql_verifies_ca(&profile.mysql_ssl) {
+                options = options.ssl_ca(&profile.mysql_ssl.ca_certificate);
+            }
             if !name.is_empty() {
                 options = options.database(name);
             }
@@ -247,7 +261,8 @@ fn hex(bytes: &[u8]) -> String {
 macro_rules! execute_sql {
     ($pool:expr, $sql:expr, $decode:ident, $limit:expr) => {{
         let start = Instant::now();
-        let mut stream = sqlx::raw_sql($sql).fetch_many($pool);
+        // The SQL editor intentionally runs the complete statement supplied by the user.
+        let mut stream = sqlx::raw_sql(sqlx::AssertSqlSafe($sql)).fetch_many($pool);
         let mut results = Vec::new();
         let mut current = QueryResult::default();
         while let Some(item) = stream.try_next().await.map_err(|e| e.to_string())? {
@@ -377,7 +392,8 @@ impl Database {
                 self.quote(schema),
                 self.quote(table)
             );
-            let rows = sqlx::query(&sql)
+            // The PRAGMA arguments are escaped SQLite identifiers.
+            let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
                 .fetch_all(pool)
                 .await
                 .map_err(|e| e.to_string())?;
@@ -537,7 +553,8 @@ impl Database {
             ($pool:expr) => {{
                 let mut tx = $pool.begin().await.map_err(|e| e.to_string())?;
                 for (sql, values) in &statements {
-                    let mut query = sqlx::query(sql);
+                    // prepare_edits quotes identifiers and binds all cell values below.
+                    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
                     for value in values {
                         query = query.bind(value);
                     }
@@ -728,6 +745,32 @@ mod tests {
             profile.mysql_ssl.use_authentication = true;
             profile.mysql_ssl.verify_server_certificate = true;
             assert!(mysql_ssl_mode(&profile.mysql_ssl, false).is_err());
+
+            profile.mysql_ssl.ca_certificate = std::env::var("QUERYDESK_TEST_MYSQL_CA").unwrap();
+            connect(&profile, password, None)
+                .await
+                .unwrap()
+                .close()
+                .await;
+            let Err(error) = connect_configured(&profile, password, None, true).await else {
+                panic!("Global identity verification accepted a certificate without the host name");
+            };
+            assert!(error.contains("127.0.0.1"), "{error}");
+            profile.mysql_ssl.ca_certificate =
+                std::env::var("QUERYDESK_TEST_MYSQL_WRONG_CA").unwrap();
+            let Err(error) = connect(&profile, password, None).await else {
+                panic!("MySQL accepted the wrong CA with verification enabled");
+            };
+            assert!(
+                error.contains("UnknownIssuer") || error.contains("unknown issuer"),
+                "{error}"
+            );
+            profile.mysql_ssl.verify_server_certificate = false;
+            connect(&profile, password, None)
+                .await
+                .unwrap()
+                .close()
+                .await;
         });
     }
 
