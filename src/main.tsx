@@ -263,6 +263,24 @@ function App() {
     };
   }, []);
 
+  /** Match the unsaved indicator to the query close prompt. */
+  function isUnsavedQuery(tab: Tab) {
+    return tab.type === "query" && Boolean(tab.sql.trim()) &&
+      queries.find((query) => query.id === tab.id)?.sql !== tab.sql;
+  }
+
+  /** Format workspace labels from the tab's own connection context. */
+  function workspaceTabTitle(tab: Tab) {
+    const tabCatalog = catalogs[tab.session];
+    const connection = profiles.find((entry) => entry.id === (
+      tabCatalog?.profile ?? (tab.type === "query" ? tab.profile : undefined)
+    ));
+    const sqlTitle = tab.type === "query" ? tab.sql.trim().split(/\r?\n/, 1)[0].trim() : "";
+    const name = tab.name || sqlTitle || t("untitled");
+    const database = tabCatalog?.database ? `@${tabCatalog.database}` : "";
+    return `${name}${database}${connection ? ` (${connection.name})` : ""}`;
+  }
+
   /** Preserve recovery drafts and ask before closing with unsaved SQL or grid changes. */
   closeRequested.current = () => {
     if (prefs.queryAutosave)
@@ -270,12 +288,7 @@ function App() {
         "querydesk.recovery",
         JSON.stringify(tabs.filter((tab) => tab.type === "query")),
       );
-    const unsaved = tabs.some(
-      (tab) =>
-        tab.type === "query" &&
-        tab.sql.trim() &&
-        queries.find((query) => query.id === tab.id)?.sql !== tab.sql,
-    );
+    const unsaved = tabs.some(isUnsavedQuery);
     const pending = Object.values(dirtyTables).some(Boolean);
     if ((prefs.askSaveQuery && unsaved) || (prefs.askSaveTable && pending)) {
       setExitPending(true);
@@ -559,12 +572,7 @@ function App() {
 
   /** Ask before closing an unsaved query or discarding staged table changes. */
   async function closeTab(tab: Tab) {
-    if (
-      tab.type === "query" &&
-      prefs.askSaveQuery &&
-      tab.sql.trim() &&
-      queries.find((query) => query.id === tab.id)?.sql !== tab.sql
-    ) {
+    if (prefs.askSaveQuery && isUnsavedQuery(tab)) {
       setClosing(tab);
       setCloseName(tab.name || t("untitled"));
       return;
@@ -1067,33 +1075,40 @@ function App() {
               <Folder size={14} />
               {t("objects")}
             </button>
-            {tabs.map((tab) => (
-              <div
-                className={`workspace-tab ${active === tab.id ? "selected" : ""}`}
-                key={tab.id}
-              >
-                <button
-                  role="tab"
-                  aria-selected={active === tab.id}
-                  onClick={() => setActive(tab.id)}
+            {tabs.map((tab) => {
+              const title = workspaceTabTitle(tab);
+              const unsaved = isUnsavedQuery(tab);
+              return (
+                <div
+                  className={`workspace-tab ${active === tab.id ? "selected" : ""}`}
+                  key={tab.id}
                 >
-                  {tab.type === "table" ? (
-                    <Table2 size={15} />
-                  ) : (
-                    <FileText size={15} />
-                  )}
-                  <span>{tab.name || t("untitled")}</span>
-                </button>
-                <button
-                  className="tab-close"
-                  title={t("close")}
-                  aria-label={`${t("close")} ${tab.name || t("untitled")}`}
-                  onClick={() => closeTab(tab)}
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            ))}
+                  <button
+                    role="tab"
+                    aria-selected={active === tab.id}
+                    aria-label={unsaved ? `${title} · ${t("unsavedQuery")}` : title}
+                    title={title}
+                    onClick={() => setActive(tab.id)}
+                  >
+                    {unsaved && <span className="workspace-tab-unsaved" aria-hidden="true" />}
+                    {tab.type === "table" ? (
+                      <Table2 size={15} />
+                    ) : (
+                      <FileText size={15} />
+                    )}
+                    <span className="workspace-tab-label">{title}</span>
+                  </button>
+                  <button
+                    className="tab-close"
+                    title={t("close")}
+                    aria-label={`${t("close")} ${tab.name || t("untitled")}`}
+                    onClick={() => closeTab(tab)}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              );
+            })}
             <button
               className="new-tab icon-button"
               title={t("newQuery")}

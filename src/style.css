@@ -345,9 +345,17 @@ input::placeholder {
 .workspace-tab button:first-child {
   min-width: 0;
 }
-.workspace-tab span {
+.workspace-tab-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.workspace-tab-unsaved {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
 }
 .workspace-tab .tab-close {
   margin-left: auto;
