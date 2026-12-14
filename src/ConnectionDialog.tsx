@@ -20,7 +20,7 @@ const mysqlTabs = [
   ["compatibility", "Compatibility", "兼容性"], ["remarks", "Remarks", "备注"],
 ] as const;
 type ConnectionSection = typeof mysqlTabs[number][0];
-const draftSections: readonly ConnectionSection[] = ["general", "advanced", "remarks"];
+const draftSections: readonly ConnectionSection[] = ["general", "advanced", "ssl", "remarks"];
 
 const defaults: Profile = {
   id: "",
@@ -134,6 +134,7 @@ function ConnectionForm({
   const [confirmDraft, setConfirmDraft] = useState(false);
   const draft = drafts[selectedDraft];
   const general = draft?.general ?? profile;
+  const ssl = draft?.ssl ?? profile.mysqlSsl;
   const displayedPassword = draft ? draft.password : password;
   const sshEnabled = !draft && tunnel === "ssh";
   const httpEnabled = !draft && tunnel === "http";
@@ -165,6 +166,12 @@ function ConnectionForm({
     else setDrafts((previous) => previous.map((item, index) => index === selectedDraft ? { ...item, advanced: value } : item));
   }
 
+  /** Store SSL settings for the profile currently being edited. */
+  function changeSsl(value: MysqlProfileDraft["ssl"]) {
+    if (!draft) field("mysqlSsl", value);
+    else setDrafts((previous) => previous.map((item, index) => index === selectedDraft ? { ...item, ssl: value } : item));
+  }
+
   /** Retain the selected client driver separately for each profile. */
   function changeDriver(value: MysqlProfileDraft["driverVersion"]) {
     if (!draft) setDriverVersion(value);
@@ -179,7 +186,7 @@ function ConnectionForm({
     setFailed(false);
   }
 
-  /** Seed a draft from its source, with a separate copy of Advanced settings. */
+  /** Seed a draft from its source with independent Advanced and SSL settings. */
   function appendDraft(sourceIndex: number, editName: boolean) {
     const source = drafts[sourceIndex];
     const { host, port, username, savePassword } = source?.general ?? profile;
@@ -189,8 +196,9 @@ function ConnectionForm({
     let suffix = source ? 2 : 1;
     while (drafts.some((item) => item.name === name)) name = `${base} ${suffix++}`;
     const advanced = { ...(source?.advanced ?? profile.mysqlAdvanced ?? defaultMysqlAdvanced) };
+    const ssl = { ...(source?.ssl ?? profile.mysqlSsl ?? defaultMysqlSsl) };
     const newDraft = { name, general: { host, port, username, savePassword }, password: "",
-      advanced, driverVersion: source?.driverVersion ?? driverVersion };
+      advanced, ssl, driverVersion: source?.driverVersion ?? driverVersion };
     setDrafts((previous) => [...previous, newDraft]);
     selectDraft(drafts.length);
     if (editName) {
@@ -370,7 +378,7 @@ function ConnectionForm({
             <div className={`connection-diagram ${failed ? "failed" : ""}`} aria-hidden="true">
               <div><Database size={36} strokeWidth={1.3} /><span>QueryDesk</span></div>
               <span className="connection-line">
-                {!draft && (sshEnabled || (!httpEnabled && profile.mysqlSsl?.useSsl)) && <LockKeyhole className="connection-ssl-lock" size={14} />}
+                {(sshEnabled || (!httpEnabled && ssl?.useSsl)) && <LockKeyhole className="connection-ssl-lock" size={14} />}
                 {failed && <AlertTriangle size={14} />}
               </span>
               {!draft && tunnel && <>
@@ -509,8 +517,7 @@ function ConnectionForm({
         {mysql && (
           <div className="connection-form-body connection-ssl" id="mysql-ssl-panel"
             role="tabpanel" aria-labelledby="mysql-ssl-tab" hidden={section !== "ssl"}>
-            <MysqlSsl value={profile.mysqlSsl} chinese={chinese} disabled={busy}
-              change={(value) => field("mysqlSsl", value)} />
+            <MysqlSsl value={ssl} chinese={chinese} disabled={busy} change={changeSsl} />
           </div>
         )}
         {mysql && (
@@ -570,8 +577,8 @@ function ConnectionForm({
           </div>
         )}
         {drafts.length > 0 && <p id="mysql-profile-preview" className="connection-message" role="status">
-          {chinese ? "副配置档仅供预览。可编辑常规、高级和共享备注，保存和切换活动配置档待接入。"
-            : "Additional profiles are a preview. You can edit General, Advanced, and shared Remarks. Saving and switching the active profile are pending."}
+          {chinese ? "副配置档仅供预览。保存和切换活动配置档待接入。"
+            : "Additional profiles are a preview. Saving and switching the active profile are pending."}
         </p>}
         <div className="dialog-actions">
           {mysql && <button type="button" title={profileToggleLabel} aria-label={profileToggleLabel} aria-pressed={profilesOpen}

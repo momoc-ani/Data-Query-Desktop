@@ -295,6 +295,17 @@ QueryDesk 的复制预览使用常规页草稿值，密码框初始留空。浏�
 
 QueryDesk 复用现有高级表单。新增或复制副档时，高级字段和驱动版本创建独立草稿，设置目录始终显示主档值。中英浏览器回归验证了超时、压缩、驱动值往返和目录禁用。原版的兼容性及其他高级字段的继承细节待逐项确认，副档兼容性入口暂不可用。
 
+### 副配置档 SSL 页
+
+2026-12-14 在原版试用实例中打开本机临时草稿。主档勾选 SSL、认证与 CA 校验后新建副档，窗口停留在 SSL 页并继承三个勾选项。关闭副档 SSL 后，认证与 CA 校验变为禁用，勾选状态保留。切回主档时三个选项保持开启，再回副档时 SSL 仍关闭。草稿已取消。
+
+- [原版副档继承 SSL](navicat-mysql-profile-ssl-inherited.png)
+- [原版副档关闭 SSL](navicat-mysql-profile-ssl-disabled.png)
+- [QueryDesk 中文浅色继承预览](../screenshots/querydesk-mysql-profile-ssl-inherited-zh.png)
+- [QueryDesk 英文深色关闭预览](../screenshots/querydesk-mysql-profile-ssl-disabled-en-dark.png)
+
+QueryDesk 新建或复制副档时创建独立的 SSL 草稿。中英文浏览器验收覆盖三个开关、锁图标、模拟 CA 路径往返和复制件独立性。原版证书路径与密码套件的继承细节待核对。
+
 ## 待补截图
 
 - HTTP 代理配置窗口，本轮点击入口后未观察到窗口打开。
