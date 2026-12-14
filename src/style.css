@@ -1272,3 +1272,17 @@ input::placeholder {
 .mysql-http-actions { margin-top: auto; padding-top: 16px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .mysql-http-actions span, .tunnel-conflict { color: var(--muted); font-size: 12px; }
 .tunnel-conflict { display: block; margin-top: 6px; }
+
+.mysql-compatibility-panel { width: min(100%, 860px); margin: 0 auto; }
+.mysql-compatibility-card {
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.mysql-compatibility-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 3px 0; }
+.mysql-compatibility-row input:not([type="checkbox"]), .mysql-compatibility-row select { min-width: 0; max-width: 100%; }
+.mysql-compatibility-row input:not([type="checkbox"]) { width: min(245px, 100%); }
+.mysql-compatibility-help { flex-basis: 100%; padding-left: 22px; color: var(--muted); }
+.mysql-compatibility-panel .connection-message { color: var(--muted); padding-inline: 0; }

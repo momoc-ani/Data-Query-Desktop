@@ -7,9 +7,18 @@ import { ConnectionUriDialog } from "./ConnectionUriDialog";
 import { ConnectionPicker, rememberConnectionKind } from "./ConnectionPicker";
 import { MysqlDatabases } from "./MysqlDatabases";
 import { MysqlAdvanced } from "./MysqlAdvanced";
+import { MysqlCompatibility } from "./MysqlCompatibility";
 import { MysqlSsl } from "./MysqlSsl";
 import { MysqlHttp } from "./MysqlHttp";
 import { MysqlSsh } from "./MysqlSsh";
+
+const mysqlTabs = [
+  ["general", "General", "常规"], ["advanced", "Advanced", "高级"],
+  ["databases", "Databases", "数据库"], ["ssl", "SSL", "SSL"],
+  ["ssh", "SSH", "SSH"], ["http", "HTTP", "HTTP"],
+  ["compatibility", "Compatibility", "兼容性"], ["remarks", "Remarks", "备注"],
+] as const;
+type ConnectionSection = typeof mysqlTabs[number][0];
 
 const defaults: Profile = {
   id: "",
@@ -104,7 +113,10 @@ function ConnectionForm({
   back,
 }: Props & { initialKind?: Kind; initialProfile?: Profile; back?: () => void }) {
   const [profile, setProfile] = useState(() => current ?? initialProfile ?? newProfile(initialKind));
-  const [section, setSection] = useState<"general" | "advanced" | "databases" | "ssl" | "ssh" | "http" | "remarks">("general");
+  const [section, setSection] = useState<ConnectionSection>("general");
+  const [compatibilityVisible, setCompatibilityVisible] = useState(false);
+  const [compatibilityEnabled, setCompatibilityEnabled] = useState(false);
+  const tabs = mysqlTabs.filter(([key]) => key !== "compatibility" || compatibilityVisible);
   const [tunnel, setTunnel] = useState<"ssh" | "http">();
   const sshEnabled = tunnel === "ssh";
   const httpEnabled = tunnel === "http";
@@ -142,7 +154,7 @@ function ConnectionForm({
 
   /** Move keyboard focus between the implemented connection tabs. */
   function switchSection(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const sections = ["general", "advanced", "databases", "ssl", "ssh", "http", "remarks"] as const;
+    const sections = tabs.map(([key]) => key);
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const offset = event.key === "ArrowLeft" ? -1 : 1;
@@ -220,7 +232,7 @@ function ConnectionForm({
   }
 
   const canTest =
-    !tunnel && (profile.kind === "sqlite"
+    !tunnel && !(profile.kind === "mysql" && compatibilityEnabled) && (profile.kind === "sqlite"
       ? profile.path.trim()
       : profile.host.trim() &&
         profile.username.trim() &&
@@ -261,24 +273,14 @@ function ConnectionForm({
         {mysql && (
           <>
             <div className="connection-sections" role="tablist" aria-label={chinese ? "连接设置" : "Connection settings"}>
-              {[
-                ["general", "General", "常规"], ["advanced", "Advanced", "高级"], ["databases", "Databases", "数据库"],
-                ["ssl", "SSL", "SSL"], ["ssh", "SSH", "SSH"], ["http", "HTTP", "HTTP"], ["remarks", "Remarks", "备注"],
-              ].map(([key, english, chineseLabel]) => {
-                const available = ["general", "advanced", "databases", "ssl", "ssh", "http", "remarks"].includes(key);
-                return (
-                  <button key={key} type="button" role="tab"
-                    aria-selected={section === key}
-                    aria-controls={available ? `mysql-${key}-panel` : undefined}
-                    id={available ? `mysql-${key}-tab` : undefined}
-                    tabIndex={section === key ? 0 : -1} disabled={!available || busy}
-                    title={!available ? (chinese ? "待实现" : "Not implemented yet") : undefined}
-                    onClick={() => setSection(key as typeof section)}
-                    onKeyDown={switchSection}>
-                    {chinese ? chineseLabel : english}
-                  </button>
-                );
-              })}
+              {tabs.map(([key, english, chineseLabel]) => (
+                <button key={key} type="button" role="tab" aria-selected={section === key}
+                  aria-controls={`mysql-${key}-panel`} id={`mysql-${key}-tab`}
+                  tabIndex={section === key ? 0 : -1} disabled={busy}
+                  onClick={() => setSection(key)} onKeyDown={switchSection}>
+                  {chinese ? chineseLabel : english}
+                </button>
+              ))}
             </div>
             <div className={`connection-diagram ${failed ? "failed" : ""}`} aria-hidden="true">
               <div><Database size={36} strokeWidth={1.3} /><span>QueryDesk</span></div>
@@ -411,7 +413,11 @@ function ConnectionForm({
           <div className="connection-form-body connection-advanced" id="mysql-advanced-panel"
             role="tabpanel" aria-labelledby="mysql-advanced-tab" hidden={section !== "advanced"}>
             <MysqlAdvanced value={profile.mysqlAdvanced} chinese={chinese} disabled={busy}
-              change={(value) => field("mysqlAdvanced", value)} />
+              change={(value) => field("mysqlAdvanced", value)} openCompatibility={() => {
+                setCompatibilityVisible(true);
+                setSection("compatibility");
+                requestAnimationFrame(() => document.getElementById("mysql-compatibility-tab")?.focus());
+              }} />
           </div>
         )}
         {mysql && (
@@ -441,6 +447,13 @@ function ConnectionForm({
             role="tabpanel" aria-labelledby="mysql-http-tab" hidden={section !== "http"}>
             <MysqlHttp enabled={httpEnabled} blocked={sshEnabled} chinese={chinese} busy={busy}
               toggle={(enabled) => changeTunnel(enabled ? "http" : undefined)} />
+          </div>
+        )}
+        {mysql && compatibilityVisible && (
+          <div className="connection-form-body connection-compatibility" id="mysql-compatibility-panel"
+            role="tabpanel" aria-labelledby="mysql-compatibility-tab" hidden={section !== "compatibility"}>
+            <MysqlCompatibility chinese={chinese} disabled={busy} enabled={compatibilityEnabled}
+              toggle={setCompatibilityEnabled} />
           </div>
         )}
         {mysql && (

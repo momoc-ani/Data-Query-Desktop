@@ -8,6 +8,7 @@ interface Props {
   chinese: boolean;
   disabled: boolean;
   change: (value: AdvancedSettings) => void;
+  openCompatibility: () => void;
 }
 
 const characterSets = [
@@ -18,7 +19,7 @@ const characterSets = [
 ];
 
 /** Show the verified MySQL Advanced controls and preserve their profile settings. */
-export function MysqlAdvanced({ value, chinese, disabled, change }: Props) {
+export function MysqlAdvanced({ value, chinese, disabled, change, openCompatibility }: Props) {
   const settings = value ?? defaultMysqlAdvanced;
   const queryDialog = useRef<HTMLDialogElement>(null);
   const [queryDraft, setQueryDraft] = useState(settings.initialQueries);
@@ -100,7 +101,7 @@ export function MysqlAdvanced({ value, chinese, disabled, change }: Props) {
           disabled={disabled} onClick={openQueries}>…</button>
       </div>
       <div />
-      <button type="button" className="advanced-compatibility" disabled title={chinese ? "兼容性设置待实现" : "Compatibility settings are not implemented yet"}>
+      <button type="button" className="advanced-compatibility" disabled={disabled} onClick={openCompatibility}>
         {labels.compatibility}
       </button>
     </div>

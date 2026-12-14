@@ -47,6 +47,13 @@ QueryDesk 在 macOS 上实测了保存、重启回填、取消编辑和取消勾
 
 ![兼容性开启](navicat-mysql-compatibility-enabled.png)
 
+### QueryDesk Compatibility 界面预览
+
+依据上方原版 Compatibility 开启状态截图制作前端预览。高级页的 Compatibility 按钮会打开独立页签，覆盖原来的高级表单。总开关默认关闭；五项覆盖默认均关闭，启用后分别解锁 lower_case_table_names、sql_mode、NDB、数据库列表和视图列表设置。关闭总开关时保留各覆盖勾选和值；切页后草稿仍在。兼容模式开启时禁用测试与保存，显示预览提示，避免把尚未接入的选项误当成运行时功能。
+
+- [中文浅色默认状态](../screenshots/querydesk-mysql-compatibility-default-zh.png)
+- [英文深色开启状态](../screenshots/querydesk-mysql-compatibility-enabled-en-dark.png)
+
 ### 初始查询编辑窗口
 
 多行输入中填写 SELECT 1，窗口底部为取消和应用。
