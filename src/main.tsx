@@ -212,6 +212,14 @@ function App() {
   useEffect(() => {
     localStorage.setItem("querydesk.favorites", JSON.stringify(favorites));
   }, [favorites]);
+  // Keep the native menu snapshot stable while editing SQL within a named tab.
+  const windowTabsKey = JSON.stringify([
+    { id: "", title: t("objects") },
+    ...tabs.map((tab) => ({ id: tab.id, title: workspaceTabTitle(tab) })),
+  ]);
+  const windowTabs = useMemo(() => JSON.parse(windowTabsKey) as DesktopMenuState["workspaceTabs"], [windowTabsKey]);
+  const [windowMenuSelection, refreshWindowMenuSelection] = useState(0);
+
   useEffect(() => {
     if (!isTauri()) return;
     // Install one localized menu and retain its controller for display-state updates.
@@ -223,6 +231,8 @@ function App() {
           statusVisible,
           detailedInfoVisible,
           toolbarVisible,
+          workspaceTabs: windowTabs,
+          activeTab: active,
         };
         desktopMenu.current = await installDesktopMenu(
           locale,
@@ -244,6 +254,8 @@ function App() {
       statusVisible,
       detailedInfoVisible,
       toolbarVisible,
+      workspaceTabs: windowTabs,
+      activeTab: active,
     };
     // Apply native menu check marks in order when several view options change quickly.
     menuQueue.current = menuQueue.current
@@ -252,7 +264,7 @@ function App() {
         console.error("[menu] state update failed", error);
         setError(String(error));
       });
-  }, [side, info, statusVisible, detailedInfoVisible, toolbarVisible]);
+  }, [side, info, statusVisible, detailedInfoVisible, toolbarVisible, windowTabs, active, windowMenuSelection]);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -673,9 +685,31 @@ function App() {
     setObject(undefined);
   }
 
+  /** Cycle through Objects and the open document tabs in their visual order. */
+  function stepWorkspaceTab(direction: -1 | 1) {
+    const ids = windowTabs.map(({ id }) => id);
+    if (ids.length > 1) {
+      setActive((current) => {
+        const index = Math.max(0, ids.indexOf(current));
+        return ids[(index + direction + ids.length) % ids.length];
+      });
+    }
+  }
+
   /** Dispatch native menu commands through the same handlers as the workspace buttons. */
   menuAction.current = (action) => {
+    if (typeof action === "object") {
+      if (windowTabs.some(({ id }) => id === action.selectTab)) setActive(action.selectTab);
+      refreshWindowMenuSelection((revision) => revision + 1);
+      return;
+    }
     switch (action) {
+      case "previous-tab":
+        stepWorkspaceTab(-1);
+        break;
+      case "next-tab":
+        stepWorkspaceTab(1);
+        break;
       case "settings":
         openSettings();
         break;

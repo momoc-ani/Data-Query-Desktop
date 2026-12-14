@@ -17,7 +17,10 @@ export type MenuAction =
   | "history-log"
   | "detailed-info"
   | "status-bar"
-  | "toolbar";
+  | "toolbar"
+  | "previous-tab"
+  | "next-tab"
+  | { selectTab: string };
 
 /** Current display state represented by the native View menu. */
 export interface DesktopMenuState {
@@ -26,6 +29,8 @@ export interface DesktopMenuState {
   statusVisible: boolean;
   detailedInfoVisible: boolean;
   toolbarVisible: boolean;
+  workspaceTabs: { id: string; title: string }[];
+  activeTab: string;
 }
 
 /** Update existing native menu items without rebuilding the menu resources. */
@@ -44,7 +49,7 @@ export async function installDesktopMenu(
   const label = (english: string, chinese: string) =>
     locale === "zh-CN" ? chinese : english;
   const command = (
-    id: MenuAction,
+    id: Extract<MenuAction, string>,
     english: string,
     chinese: string,
     accelerator?: string,
@@ -57,7 +62,7 @@ export async function installDesktopMenu(
   const settings = command("settings", "Settings…", "设置…", "CmdOrCtrl+,");
   /** Build a native check item that dispatches the same action as its workspace control. */
   const checked = (
-    id: MenuAction,
+    id: Extract<MenuAction, string>,
     english: string,
     chinese: string,
     isChecked: boolean,
@@ -97,16 +102,71 @@ export async function installDesktopMenu(
     text: label("About QueryDesk", "关于 QueryDesk"),
   } as const;
   const separator = { item: "Separator" } as const;
+  const previousTab = await MenuItem.new({
+    ...command("previous-tab", "Select Previous Tab", "选择上一个选项卡", "CmdOrCtrl+Shift+BracketLeft"),
+    enabled: state.workspaceTabs.length > 1,
+  });
+  const nextTab = await MenuItem.new({
+    ...command("next-tab", "Select Next Tab", "选择下一个选项卡", "CmdOrCtrl+Shift+BracketRight"),
+    enabled: state.workspaceTabs.length > 1,
+  });
   const windowMenu = await Submenu.new({
     text: label("Window", "窗口"),
-    items: linux
-      ? []
-      : [
-          { item: "Minimize", text: label("Minimize", "最小化") },
-          { item: "Maximize", text: label("Zoom", "缩放") },
-          { item: "CloseWindow", text: label("Close Window", "关闭窗口") },
-        ],
+    items: [
+      ...(!linux ? [
+        { item: "Minimize", text: label("Minimize", "最小化") } as const,
+        { item: "Maximize", text: label("Zoom", "缩放") } as const,
+        { item: "CloseWindow", text: label("Close Window", "关闭窗口") } as const,
+        separator,
+      ] : []),
+      previousTab,
+      nextTab,
+      separator,
+    ],
   });
+  const windowTabs = new Map<string, { item: CheckMenuItem; title: string }>();
+
+  /** Keep Window entries in the same order as the open workspace tabs. */
+  async function updateWindowTabs(next: DesktopMenuState) {
+    const desired = new Set(next.workspaceTabs.map(({ id }) => id));
+    for (const [id, entry] of windowTabs) {
+      if (!desired.has(id)) {
+        await windowMenu.remove(entry.item);
+        windowTabs.delete(id);
+        await entry.item.close();
+      }
+    }
+    for (const { id, title } of next.workspaceTabs) {
+      const checked = id === next.activeTab;
+      const entry = windowTabs.get(id);
+      if (!entry) {
+        // Refresh after every selection because a native check item may toggle its own check mark.
+        const item = await CheckMenuItem.new({
+          id: `workspace-tab:${id}`,
+          text: title,
+          checked,
+          action: () => dispatch({ selectTab: id }),
+        });
+        try {
+          await windowMenu.append(item);
+        } catch (error) {
+          await item.close();
+          throw error;
+        }
+        windowTabs.set(id, { item, title });
+        continue;
+      }
+      if (entry.title !== title) {
+        await entry.item.setText(title);
+        entry.title = title;
+      }
+      await entry.item.setChecked(checked);
+    }
+    const enabled = next.workspaceTabs.length > 1;
+    await previousTab.setEnabled(enabled);
+    await nextTab.setEnabled(enabled);
+  }
+  await updateWindowTabs(state);
   const helpMenu = await Submenu.new({
     text: label("Help", "帮助"),
     items: [
@@ -271,6 +331,7 @@ export async function installDesktopMenu(
   return {
     /** Refresh native check marks and toolbar wording after a display option changes. */
     async update(next: DesktopMenuState) {
+      await updateWindowTabs(next);
       await Promise.all([
         navigationPane.setChecked(next.navigationVisible),
         informationPane.setChecked(next.informationVisible),
