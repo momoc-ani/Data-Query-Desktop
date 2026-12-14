@@ -10,6 +10,7 @@ import {
   Upload,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
   Database,
   Eye,
   FilePlus2,
@@ -423,6 +424,22 @@ function App() {
     setStatus(t("disconnected"));
   }
 
+  /** Toggle the navigation filter shared by the menu and footer. */
+  function toggleFavoritesOnly() {
+    setFavoritesOnly((enabled) => !enabled);
+  }
+
+  /** Fold the connection roots while keeping their open sessions and child expansion state. */
+  function collapseConnections() {
+    setGroups((previous) => {
+      const next = { ...previous };
+      for (const [id, group] of Object.entries(previous)) {
+        if (group.open) next[id] = { ...group, open: false };
+      }
+      return next;
+    });
+  }
+
   /** Select a profile in the browser without connecting to a server. */
   function selectProfile(profile: Profile) {
     setProfileId(profile.id);
@@ -681,7 +698,7 @@ function App() {
         void perform(refresh);
         break;
       case "select-favorite":
-        setFavoritesOnly((enabled) => !enabled);
+        toggleFavoritesOnly();
         break;
       case "toggle-favorite":
         if (profileId)
@@ -996,15 +1013,37 @@ function App() {
                   </div>
                 ))}
             </div>
-            <label className="search">
-              <Search size={14} />
+            <div className="search navigation-footer">
+              <Search size={14} aria-hidden="true" />
               <input
                 aria-label={t("search")}
                 placeholder={t("search")}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(event) => setSearch(event.target.value)}
               />
-            </label>
+              <div className="navigation-footer-actions">
+                <button
+                  type="button"
+                  className="icon-button"
+                  title={t("navigationFavoritesOnly")}
+                  aria-label={t("navigationFavoritesOnly")}
+                  aria-pressed={favoritesOnly}
+                  onClick={toggleFavoritesOnly}
+                >
+                  <Star size={14} fill={favoritesOnly ? "currentColor" : "none"} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
+                  title={t("collapseConnections")}
+                  aria-label={t("collapseConnections")}
+                  disabled={busy || !Object.values(groups).some((group) => group.open)}
+                  onClick={collapseConnections}
+                >
+                  <ChevronsDownUp size={14} />
+                </button>
+              </div>
+            </div>
           </aside>
         )}
         <section className="center">

@@ -265,6 +265,23 @@ input::placeholder {
   padding: 2px 0;
   color: var(--text);
 }
+.navigation-footer {
+  flex-shrink: 0;
+  padding-inline-end: 4px;
+}
+.navigation-footer-actions {
+  display: flex;
+  flex-shrink: 0;
+  padding-inline-start: 3px;
+  border-inline-start: 1px solid var(--border);
+}
+.navigation-footer-actions button {
+  padding: 2px 3px;
+}
+.navigation-footer-actions button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--selected);
+}
 .tabs {
   display: flex;
   height: 33px;
