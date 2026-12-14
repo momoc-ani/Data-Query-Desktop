@@ -1286,3 +1286,8 @@ input::placeholder {
 .mysql-compatibility-row input:not([type="checkbox"]) { width: min(245px, 100%); }
 .mysql-compatibility-help { flex-basis: 100%; padding-left: 22px; color: var(--muted); }
 .mysql-compatibility-panel .connection-message { color: var(--muted); padding-inline: 0; }
+
+.mysql-settings-location-field { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mysql-settings-location-field input { flex: 1; min-width: 0; }
+.mysql-settings-location-field button { width: 26px; padding: 2px; }
+.mysql-settings-location-field .error { grid-column: 1 / -1; }

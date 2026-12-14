@@ -221,6 +221,16 @@ QueryDesk 支持隧道 URL、认证、用户名、密码、保存密码开关和
 - [认证开启](../screenshots/querydesk-mysql-http-auth.png)
 - [英文深色 SSH 互斥状态](../screenshots/querydesk-mysql-http-blocks-ssh-en-dark.png)
 
+## 高级页设置目录与驱动版本
+
+在 Navicat Premium 18.0.6 试用实例的新建草稿中选中 Legacy，通过系统目录选择器选中已有目录。切到常规页再返回，两个值均保留。验收结束后取消草稿。
+
+QueryDesk 支持手动输入目录或通过浏览按钮选择，并提供 Default 和 Legacy。目录初始为空，原版会显示自动生成的路径。目录和驱动版本保存在当前草稿中，填入目录或选择 Legacy 时暂停测试和保存。浏览器用模拟选择器验证回填，并覆盖切页保留与恢复默认后的按钮状态。原生选择器仍待验收。
+
+- [原版 Legacy 选中](navicat-mysql-legacy-selected.png)
+- [原版目录回填](navicat-mysql-settings-folder-selected.png)
+- [QueryDesk 高级页预览](../screenshots/querydesk-mysql-advanced-drivers-zh.png)
+
 ## 高级页和初始查询
 
 高级页布局与默认值见 [原版高级页](navicat-mysql-advanced.png)。本机第二实例还核对了 39 个菜单项（None 及 38 个字符集），页面另有 Auto 默认值。None 会显示 Encoding 行，本轮观察到 UTF-8 项。超时、保活开关关闭时禁用对应数字框，切页前后已输入值保留。Socket 开启时常规页主机输入框禁用；实际连接语义仍需隔离环境进一步验证。

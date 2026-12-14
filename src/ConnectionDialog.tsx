@@ -114,6 +114,9 @@ function ConnectionForm({
 }: Props & { initialKind?: Kind; initialProfile?: Profile; back?: () => void }) {
   const [profile, setProfile] = useState(() => current ?? initialProfile ?? newProfile(initialKind));
   const [section, setSection] = useState<ConnectionSection>("general");
+  const [settingsLocation, setSettingsLocation] = useState("");
+  const [driverVersion, setDriverVersion] = useState<"Default" | "Legacy">("Default");
+  const advancedPreview = profile.kind === "mysql" && (driverVersion === "Legacy" || settingsLocation.trim() !== "");
   const [compatibilityVisible, setCompatibilityVisible] = useState(false);
   const [compatibilityEnabled, setCompatibilityEnabled] = useState(false);
   const tabs = mysqlTabs.filter(([key]) => key !== "compatibility" || compatibilityVisible);
@@ -232,7 +235,7 @@ function ConnectionForm({
   }
 
   const canTest =
-    !tunnel && !(profile.kind === "mysql" && compatibilityEnabled) && (profile.kind === "sqlite"
+    !tunnel && !advancedPreview && !(profile.kind === "mysql" && compatibilityEnabled) && (profile.kind === "sqlite"
       ? profile.path.trim()
       : profile.host.trim() &&
         profile.username.trim() &&
@@ -413,6 +416,8 @@ function ConnectionForm({
           <div className="connection-form-body connection-advanced" id="mysql-advanced-panel"
             role="tabpanel" aria-labelledby="mysql-advanced-tab" hidden={section !== "advanced"}>
             <MysqlAdvanced value={profile.mysqlAdvanced} chinese={chinese} disabled={busy}
+              settingsLocation={settingsLocation} changeSettingsLocation={setSettingsLocation}
+              driverVersion={driverVersion} changeDriverVersion={setDriverVersion}
               change={(value) => field("mysqlAdvanced", value)} openCompatibility={() => {
                 setCompatibilityVisible(true);
                 setSection("compatibility");
@@ -468,6 +473,10 @@ function ConnectionForm({
               : "* Changes will be applied to all connection profiles."}</p>
           </div>
         )}
+        {advancedPreview && <p className="connection-message" role="status">
+          {chinese ? "设置目录和 Legacy 驱动仅供预览。清空设置目录并选择 Default 后可保存和测试。"
+            : "Settings location and Legacy are preview options. Clear the location and select Default to save or test."}
+        </p>}
         {tunnel && <div className="connection-message" role="status"><Server size={15} />
           {chinese ? `${tunnel.toUpperCase()} 草稿预览。隧道接通后即可保存和测试。` : `${tunnel.toUpperCase()} draft preview. Saving and testing are available once tunnel support is connected.`}
         </div>}

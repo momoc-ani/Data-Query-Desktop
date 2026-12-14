@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText } from "lucide-react";
+import { MysqlSettingsLocation } from "./MysqlSettingsLocation";
 import { defaultMysqlAdvanced, type MysqlAdvanced as AdvancedSettings } from "./api";
 
 interface Props {
@@ -8,6 +9,10 @@ interface Props {
   chinese: boolean;
   disabled: boolean;
   change: (value: AdvancedSettings) => void;
+  settingsLocation: string;
+  changeSettingsLocation: (path: string) => void;
+  driverVersion: "Default" | "Legacy";
+  changeDriverVersion: (driver: "Default" | "Legacy") => void;
   openCompatibility: () => void;
 }
 
@@ -19,7 +24,7 @@ const characterSets = [
 ];
 
 /** Show the verified MySQL Advanced controls and preserve their profile settings. */
-export function MysqlAdvanced({ value, chinese, disabled, change, openCompatibility }: Props) {
+export function MysqlAdvanced({ value, chinese, disabled, change, settingsLocation, changeSettingsLocation, driverVersion, changeDriverVersion, openCompatibility }: Props) {
   const settings = value ?? defaultMysqlAdvanced;
   const queryDialog = useRef<HTMLDialogElement>(null);
   const [queryDraft, setQueryDraft] = useState(settings.initialQueries);
@@ -60,15 +65,18 @@ export function MysqlAdvanced({ value, chinese, disabled, change, openCompatibil
   }
 
   const labels = chinese
-    ? { location: "设置目录：", driver: "客户端驱动版本：", charset: "客户端字符集：", keepalive: "保活间隔（秒）：", connection: "连接超时（秒）：", read: "读超时（秒）：", write: "写超时（秒）：", compression: "使用压缩", auto: "自动连接", socket: "使用 Socket 文件：", sessions: "限制连接会话数：", queries: "初始查询：", compatibility: "兼容性" }
-    : { location: "Settings Location:", driver: "Client Driver Version:", charset: "Client Character Set:", keepalive: "Keepalive interval (sec):", connection: "Connection Timeout (sec):", read: "Read Timeout (sec):", write: "Write Timeout (sec):", compression: "Use compression", auto: "Auto connect", socket: "Use socket file:", sessions: "Limit connection sessions:", queries: "Initial Queries:", compatibility: "Compatibility" };
+    ? { driver: "客户端驱动版本：", charset: "客户端字符集：", keepalive: "保活间隔（秒）：", connection: "连接超时（秒）：", read: "读超时（秒）：", write: "写超时（秒）：", compression: "使用压缩", auto: "自动连接", socket: "使用 Socket 文件：", sessions: "限制连接会话数：", queries: "初始查询：", compatibility: "兼容性" }
+    : { driver: "Client Driver Version:", charset: "Client Character Set:", keepalive: "Keepalive interval (sec):", connection: "Connection Timeout (sec):", read: "Read Timeout (sec):", write: "Write Timeout (sec):", compression: "Use compression", auto: "Auto connect", socket: "Use socket file:", sessions: "Limit connection sessions:", queries: "Initial Queries:", compatibility: "Compatibility" };
 
   return <>
     <div className="advanced-settings-grid">
-      <label htmlFor="mysql-settings-location">{labels.location}</label>
-      <input id="mysql-settings-location" value="" placeholder={chinese ? "待实现" : "Not implemented"} disabled title={chinese ? "设置目录尚未接入" : "Settings location is not implemented yet"} />
+      <MysqlSettingsLocation value={settingsLocation} chinese={chinese} disabled={disabled}
+        change={changeSettingsLocation} />
       <label htmlFor="mysql-driver-version">{labels.driver}</label>
-      <select id="mysql-driver-version" value="Default" disabled title={chinese ? "仅 Default 驱动已接入" : "Only the default driver is supported"}><option>Default</option><option>Legacy</option></select>
+      <select id="mysql-driver-version" value={driverVersion} disabled={disabled}
+        onChange={(event) => changeDriverVersion(event.target.value === "Legacy" ? "Legacy" : "Default")}>
+        <option>Default</option><option>Legacy</option>
+      </select>
       <label htmlFor="mysql-character-set">{labels.charset}</label>
       <select id="mysql-character-set" value={settings.characterSet} disabled={disabled} onChange={(event) => update("characterSet", event.target.value)}>
         {characterSets.map((charset) => <option key={charset}>{charset}</option>)}
