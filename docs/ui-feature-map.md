@@ -28,3 +28,13 @@ QueryDesk 继续使用浅色、深色和跟随系统三个模式。首轮对照�
 后续沿「工作台 → 从对象树选表 → 表数据 → SQL 查询与结果」核对。每个模块记录原版操作和截图、QueryDesk 界面、完整功能和验证平台。已有本地功能继续用于验收，其他 Rust 工作按原定界面优先顺序推进。
 
 浏览器模拟验收覆盖浅色、深色和系统外观切换，对象列表与图标视图、双击开表、SQL 执行与结果显示，以及中英菜单和窗格操作。数据库调用使用样例数据模拟。
+
+## 选表与查询验收
+
+2026-12-14 在 Navicat Premium 18.0.6 macOS 试用实例中使用隔离 MySQL 样例库。双击连接、打开 `querydesk` 库后，对象区列出 `projects` 和 `tasks`。双击 `projects` 打开表数据标签，顶部提供筛选与排序，底部显示记录操作和实际分页 SQL。此时新建查询会预选当前连接与数据库。从查询工具栏执行样例 SQL 后，选中 `Result 1`，可将结果在编辑器下方和右侧切换。
+
+- 原版截图 [对象列表](reference/navicat-workbench-objects.png) · [表数据](reference/navicat-workbench-table.png) · [下方结果](reference/navicat-workbench-query.png) · [右侧结果](reference/navicat-workbench-query-side.png)
+- QueryDesk 原生验收截图 [下方结果](screenshots/querydesk-workbench-native-query-below.png) · [右侧结果](screenshots/querydesk-workbench-native-query-side.png)
+- QueryDesk [浏览器模拟截图](screenshots/querydesk-workbench-query-side-zh.png)
+
+QueryDesk 从已打开的表或查询标签新建查询时预选标签对应的数据库。结果布局以标签为单位，下方为默认布局。macOS 使用独立调试包与真实 SQLite 样例库验证选库、双击开表、查询预选、执行及切换布局后保留结果。浏览器模拟回归和 Rust SQLite 工作台测试也已通过。连接与数据库分开的选择器、表数据的筛选和排序界面列入后续对照。

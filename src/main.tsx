@@ -467,9 +467,11 @@ function App() {
     setObject(target);
   }
 
-  /** Open a scratch query or focus the tab for an existing saved query. */
+  /** Open a query in the active tab’s database or the selected object catalog. */
   function newQuery(query?: Saved) {
     const id = query?.id ?? crypto.randomUUID();
+    const activeSession = tabs.find((tab) => tab.id === active)?.session;
+    const querySession = activeSession && catalogs[activeSession] ? activeSession : sessionId;
     setTabs((all) =>
       all.some((tab) => tab.id === id)
         ? all
@@ -480,7 +482,7 @@ function App() {
               id,
               name: query?.name ?? "",
               sql: query?.sql ?? "",
-              session: sessionId,
+              session: querySession,
             },
           ],
     );

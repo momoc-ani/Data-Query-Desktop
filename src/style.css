@@ -425,8 +425,40 @@ input::placeholder {
 .table-workspace {
   flex: 1;
 }
+.query-layout-options {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.query-layout-options button {
+  padding: 3px 6px;
+  border-color: transparent;
+  background: transparent;
+}
+.query-layout-options button[aria-pressed="true"] {
+  background: var(--selected);
+}
+.query-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.query-body[data-result-layout="beside"] {
+  flex-direction: row;
+}
+.query-body[data-result-layout="beside"] .result-area {
+  width: 45%;
+  height: auto;
+  min-height: 0;
+  border-top: 0;
+  border-inline-start: 1px solid var(--border);
+}
 .editor {
   flex: 1;
+  min-width: 0;
   min-height: 65px;
   overflow: hidden;
 }

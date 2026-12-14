@@ -8,6 +8,8 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import {
   ChevronLeft,
   ChevronRight,
+  PanelBottom,
+  PanelRight,
   Play,
   RefreshCw,
   Save,
@@ -192,6 +194,7 @@ export function QueryWorkspace({
 }) {
   const { prefs } = usePreferences();
   const editor = useRef<ReactCodeMirrorRef>(null);
+  const [resultLayout, setResultLayout] = useState<"below" | "beside">("below");
   const [results, setResults] = useState<Result[]>([]);
   const [selected, setSelected] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -335,6 +338,16 @@ export function QueryWorkspace({
             {t("externalEditor")}
           </button>
         )}
+        <div className="query-layout-options" role="group" aria-label={t("resultLayout")}>
+          <button type="button" title={t("resultBelow")} aria-label={t("resultBelow")}
+            aria-pressed={resultLayout === "below"} onClick={() => setResultLayout("below")}>
+            <PanelBottom size={16} />
+          </button>
+          <button type="button" title={t("resultBeside")} aria-label={t("resultBeside")}
+            aria-pressed={resultLayout === "beside"} onClick={() => setResultLayout("beside")}>
+            <PanelRight size={16} />
+          </button>
+        </div>
       </div>
       {naming && (
         <form
@@ -378,67 +391,69 @@ export function QueryWorkspace({
           {t("run")}
         </button>
       </div>
-      <div
-        className="editor"
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-            e.preventDefault();
-            void run();
-          }
-        }}
-      >
-        <CodeMirror
-          ref={editor}
-          aria-label="SQL"
-          value={tab.sql}
-          extensions={extensions}
-          basicSetup={sqlEditor.basicSetup}
-          indentWithTab={false}
-          height="100%"
-          theme="none"
-          onChange={(sql) => update({ ...tab, sql })}
-        />
-      </div>
-      <div className="result-area">
-        <div className="subtabs">
-          <button
-            className={selected < 0 ? "selected" : ""}
-            onClick={() => setSelected(-1)}
-          >
-            {t("messages")}
-          </button>
-          {results.map((_, i) => (
-            <button
-              key={i}
-              className={selected === i ? "selected" : ""}
-              onClick={() => setSelected(i)}
-            >
-              {t("result")} {i + 1}
-            </button>
-          ))}
+      <div className="query-body" data-result-layout={resultLayout}>
+        <div
+          className="editor"
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+              e.preventDefault();
+              void run();
+            }
+          }}
+        >
+          <CodeMirror
+            ref={editor}
+            aria-label="SQL"
+            value={tab.sql}
+            extensions={extensions}
+            basicSetup={sqlEditor.basicSetup}
+            indentWithTab={false}
+            height="100%"
+            theme="none"
+            onChange={(sql) => update({ ...tab, sql })}
+          />
         </div>
-        {busy ? (
-          <div className="empty">{t("busy")}</div>
-        ) : selected < 0 ? (
-          <pre className={failed ? "message error" : "message"}>
-            {message || t("noResult")}
-          </pre>
-        ) : results[selected] ? (
-          <>
-            <DataGrid t={t} result={results[selected]} />
-            <div className="status inner">
-              <span>
-                {t("affected")} {results[selected].affectedRows}
-              </span>
-              <span>
-                {t("elapsed")} {results[selected].elapsedMs} ms
-              </span>
-              {results[selected].truncated && <span>{t("truncated")}</span>}
-            </div>
-          </>
-        ) : (
-          <div className="empty">{t("noResult")}</div>
-        )}
+        <div className="result-area">
+          <div className="subtabs">
+            <button
+              className={selected < 0 ? "selected" : ""}
+              onClick={() => setSelected(-1)}
+            >
+              {t("messages")}
+            </button>
+            {results.map((_, i) => (
+              <button
+                key={i}
+                className={selected === i ? "selected" : ""}
+                onClick={() => setSelected(i)}
+              >
+                {t("result")} {i + 1}
+              </button>
+            ))}
+          </div>
+          {busy ? (
+            <div className="empty">{t("busy")}</div>
+          ) : selected < 0 ? (
+            <pre className={failed ? "message error" : "message"}>
+              {message || t("noResult")}
+            </pre>
+          ) : results[selected] ? (
+            <>
+              <DataGrid t={t} result={results[selected]} />
+              <div className="status inner">
+                <span>
+                  {t("affected")} {results[selected].affectedRows}
+                </span>
+                <span>
+                  {t("elapsed")} {results[selected].elapsedMs} ms
+                </span>
+                {results[selected].truncated && <span>{t("truncated")}</span>}
+              </div>
+            </>
+          ) : (
+            <div className="empty">{t("noResult")}</div>
+          )}
+        </div>
       </div>
     </div>
   );
