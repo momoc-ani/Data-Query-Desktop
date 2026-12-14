@@ -142,6 +142,41 @@ input::placeholder {
   margin: 0 4px;
   flex: none;
 }
+.mysql-other-tool {
+  flex: none;
+}
+.mysql-other-icon {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.mysql-other-icon svg:last-child {
+  width: 10px;
+  height: 10px;
+}
+.mysql-other-menu {
+  position: fixed;
+  z-index: 4;
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 4px 12px var(--shadow);
+}
+.mysql-other-menu button {
+  flex-direction: column;
+  padding: 8px;
+  border-color: transparent;
+  background: transparent;
+}
+.mysql-other-menu svg {
+  color: var(--accent);
+}
+.mysql-other-grid th {
+  min-width: 90px;
+}
 .toolbar-spacer {
   flex: 1;
 }

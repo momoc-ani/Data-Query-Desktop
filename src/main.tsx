@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { confirm } from "@tauri-apps/plugin-dialog";
@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { call, drivers, type DbObject, type Profile, type Saved } from "./api";
 import { initialLocale, translator, type Locale } from "./i18n";
+import { MysqlOtherMenu, MysqlOtherObjects, type MysqlOtherKind } from "./MysqlOtherObjects";
 import { ConnectionDialog } from "./ConnectionDialog";
 import {
   QueryWorkspace,
@@ -63,7 +64,7 @@ const tools = [
   ["model", Network],
   ["bi", ChartNoAxesColumn],
 ] as const;
-type Section = "tables" | "views" | "queries";
+type Section = "tables" | "views" | "queries" | MysqlOtherKind;
 type Theme = "system" | "light" | "dark";
 interface Group {
   databases: string[];
@@ -152,6 +153,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const currentProfile = profiles.find((p) => p.id === profileId);
   const catalog = catalogs[sessionId];
+  const otherKind = catalog?.kind === "mysql" && (section === "tablespaces" || section === "events")
+    ? section : undefined;
   const visibleObjects = (catalog?.objects ?? []).filter(
     (o) =>
       o.kind === (section === "views" ? "view" : "table") &&
@@ -743,18 +746,21 @@ function App() {
           const enabled =
             name === "tables" || name === "views" || name === "queries";
           return (
-            <button
-              key={name}
-              className={`tool ${!active && section === name ? "selected" : ""}`}
-              title={enabled ? t(name) : `${t(name)} · ${t("pending")}`}
-              disabled={!enabled}
-              onClick={() => {
-                if (enabled) showSection(name);
-              }}
-            >
-              <Icon />
-              <span>{t(name)}</span>
-            </button>
+            <Fragment key={name}>
+              {name === "queries" && <MysqlOtherMenu chinese={locale === "zh-CN"}
+                enabled={catalog?.kind === "mysql"} selected={!active ? otherKind : undefined} choose={showSection} />}
+              <button
+                className={`tool ${!active && section === name ? "selected" : ""}`}
+                title={enabled ? t(name) : `${t(name)} · ${t("pending")}`}
+                disabled={!enabled}
+                onClick={() => {
+                  if (enabled) showSection(name);
+                }}
+              >
+                <Icon />
+                <span>{t(name)}</span>
+              </button>
+            </Fragment>
           );
         })}
         <div className="toolbar-spacer" />
@@ -1097,7 +1103,7 @@ function App() {
             </button>
           </div>
           <section className="workspace" hidden={!!active}>
-            <div className="action-bar object-toolbar">
+            <div className="action-bar object-toolbar" hidden={Boolean(otherKind)}>
               <button
                 className="icon-button"
                 title={t("open")}
@@ -1190,7 +1196,9 @@ function App() {
                 />
               </label>
             </div>
-            {section === "queries" ? (
+            {otherKind ? (
+              <MysqlOtherObjects kind={otherKind} chinese={locale === "zh-CN"} />
+            ) : section === "queries" ? (
               <div className="grid-scroll">
                 <table className="grid">
                   <thead>
