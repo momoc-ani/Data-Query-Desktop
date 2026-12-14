@@ -284,6 +284,17 @@ QueryDesk 在每条新物理连接上执行一次，包括测试连接和正式�
 
 QueryDesk 的复制预览使用常规页草稿值，密码框初始留空。浏览器实测复制件端口分别可编辑，改名和右键菜单可用键盘操作。删除和设为活动目前为禁用菜单项。副档高级页的字段归属待逐项验证。
 
+### 副配置档高级页
+
+2026-12-14 在原版试用实例的临时 MySQL 草稿中测试。主档把连接超时改成 41 秒，按 Tab 提交，并勾选压缩。新建副档后仍停留在高级页，副档继承 41 秒和压缩勾选。把副档改为 52 秒并关闭压缩后，来回切换可分别读到两档各自的值。设置目录在主档可编辑，在副档显示相同路径且只读。两轮草稿均已取消。
+
+- [原版主档高级页，41 秒](navicat-mysql-profile-advanced-main.png)
+- [原版副档高级页，52 秒](navicat-mysql-profile-advanced-secondary.png)
+- [QueryDesk 副档高级页，中文浅色](../screenshots/querydesk-mysql-profile-advanced-zh.png)
+- [QueryDesk 副档高级页，英文深色](../screenshots/querydesk-mysql-profile-advanced-en-dark.png)
+
+QueryDesk 复用现有高级表单。新增或复制副档时，高级字段和驱动版本创建独立草稿，设置目录始终显示主档值。中英浏览器回归验证了超时、压缩、驱动值往返和目录禁用。原版的兼容性及其他高级字段的继承细节待逐项确认，副档兼容性入口暂不可用。
+
 ## 待补截图
 
 - HTTP 代理配置窗口，本轮点击入口后未观察到窗口打开。

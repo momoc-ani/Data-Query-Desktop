@@ -10,10 +10,11 @@ interface Props {
   disabled: boolean;
   change: (value: AdvancedSettings) => void;
   settingsLocation: string;
+  sharedLocation?: boolean;
   changeSettingsLocation: (path: string) => void;
   driverVersion: "Default" | "Legacy";
   changeDriverVersion: (driver: "Default" | "Legacy") => void;
-  openCompatibility: () => void;
+  openCompatibility?: () => void;
 }
 
 const characterSets = [
@@ -24,7 +25,7 @@ const characterSets = [
 ];
 
 /** Show the verified MySQL Advanced controls and preserve their profile settings. */
-export function MysqlAdvanced({ value, chinese, disabled, change, settingsLocation, changeSettingsLocation, driverVersion, changeDriverVersion, openCompatibility }: Props) {
+export function MysqlAdvanced({ value, chinese, disabled, change, settingsLocation, sharedLocation, changeSettingsLocation, driverVersion, changeDriverVersion, openCompatibility }: Props) {
   const settings = value ?? defaultMysqlAdvanced;
   const queryDialog = useRef<HTMLDialogElement>(null);
   const [queryDraft, setQueryDraft] = useState(settings.initialQueries);
@@ -71,7 +72,7 @@ export function MysqlAdvanced({ value, chinese, disabled, change, settingsLocati
   return <>
     <div className="advanced-settings-grid">
       <MysqlSettingsLocation value={settingsLocation} chinese={chinese} disabled={disabled}
-        change={changeSettingsLocation} />
+        shared={sharedLocation} change={changeSettingsLocation} />
       <label htmlFor="mysql-driver-version">{labels.driver}</label>
       <select id="mysql-driver-version" value={driverVersion} disabled={disabled}
         onChange={(event) => changeDriverVersion(event.target.value === "Legacy" ? "Legacy" : "Default")}>
@@ -109,7 +110,7 @@ export function MysqlAdvanced({ value, chinese, disabled, change, settingsLocati
           disabled={disabled} onClick={openQueries}>…</button>
       </div>
       <div />
-      <button type="button" className="advanced-compatibility" disabled={disabled} onClick={openCompatibility}>
+      <button type="button" className="advanced-compatibility" disabled={disabled || !openCompatibility} onClick={openCompatibility}>
         {labels.compatibility}
       </button>
     </div>

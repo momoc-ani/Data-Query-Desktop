@@ -6,11 +6,12 @@ interface Props {
   value: string;
   chinese: boolean;
   disabled: boolean;
+  shared?: boolean;
   change: (path: string) => void;
 }
 
 /** Preview the Navicat settings-directory chooser and hold its selection in the dialog draft. */
-export function MysqlSettingsLocation({ value, chinese, disabled, change }: Props) {
+export function MysqlSettingsLocation({ value, chinese, disabled, shared, change }: Props) {
   const [error, setError] = useState(false);
   const labels = chinese
     ? { location: "设置目录：", browse: "选择 MySQL 设置目录", failed: "无法打开目录选择器。" }
@@ -30,12 +31,13 @@ export function MysqlSettingsLocation({ value, chinese, disabled, change }: Prop
   return <>
     <label htmlFor="mysql-settings-location">{labels.location}</label>
     <div className="mysql-settings-location-field">
-      <input id="mysql-settings-location" value={value} disabled={disabled}
+      <input id="mysql-settings-location" value={value} disabled={disabled || shared}
+        placeholder={shared ? (chinese ? "使用主配置档的设置目录" : "Uses the main profile's settings location") : undefined}
         onChange={(event) => change(event.target.value)} />
-      <button type="button" aria-label={labels.browse} disabled={disabled} onClick={() => void chooseDirectory()}>
+      <button type="button" aria-label={labels.browse} disabled={disabled || shared} onClick={() => void chooseDirectory()}>
         <FolderOpen size={15} />
       </button>
-      {error && <span className="error" role="alert">{labels.failed}</span>}
+      {error && !shared && <span className="error" role="alert">{labels.failed}</span>}
     </div>
   </>;
 }

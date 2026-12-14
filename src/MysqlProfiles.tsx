@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { CirclePlus } from "lucide-react";
-import type { Profile } from "./api";
+import type { MysqlAdvanced, Profile } from "./api";
 
 export interface MysqlProfileDraft {
   name: string;
   general: Pick<Profile, "host" | "port" | "username" | "savePassword">;
   password: string;
+  advanced: MysqlAdvanced;
+  driverVersion: "Default" | "Legacy";
 }
 
 interface SidebarProps {

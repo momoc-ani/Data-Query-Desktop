@@ -20,6 +20,7 @@ const mysqlTabs = [
   ["compatibility", "Compatibility", "兼容性"], ["remarks", "Remarks", "备注"],
 ] as const;
 type ConnectionSection = typeof mysqlTabs[number][0];
+const draftSections: readonly ConnectionSection[] = ["general", "advanced", "remarks"];
 
 const defaults: Profile = {
   id: "",
@@ -137,7 +138,7 @@ function ConnectionForm({
   const sshEnabled = !draft && tunnel === "ssh";
   const httpEnabled = !draft && tunnel === "http";
   const tabs = mysqlTabs.filter(([key]) => key !== "compatibility" || (!draft && compatibilityVisible));
-  const availableTabs = draft ? tabs.filter(([key]) => key === "general" || key === "remarks") : tabs;
+  const availableTabs = draft ? tabs.filter(([key]) => draftSections.includes(key)) : tabs;
   const profileToggleLabel = locale === "zh-CN" ? "显示或隐藏连接配置档" : "Hide or show the Connection Profile";
 
   /** Update one connection property while retaining the other fields. */
@@ -158,15 +159,27 @@ function ConnectionForm({
     else setDrafts((previous) => previous.map((item, index) => index === selectedDraft ? { ...item, password: value } : item));
   }
 
+  /** Store Advanced edits in the current profile without changing other drafts. */
+  function changeAdvanced(value: MysqlProfileDraft["advanced"]) {
+    if (!draft) field("mysqlAdvanced", value);
+    else setDrafts((previous) => previous.map((item, index) => index === selectedDraft ? { ...item, advanced: value } : item));
+  }
+
+  /** Retain the selected client driver separately for each profile. */
+  function changeDriver(value: MysqlProfileDraft["driverVersion"]) {
+    if (!draft) setDriverVersion(value);
+    else setDrafts((previous) => previous.map((item, index) => index === selectedDraft ? { ...item, driverVersion: value } : item));
+  }
+
   /** Show the chosen draft without changing which profile is active. */
   function selectDraft(index: number) {
     setSelectedDraft(index);
-    if (index !== -1 && section !== "remarks") setSection("general");
+    if (index !== -1 && !draftSections.includes(section)) setSection(section === "compatibility" ? "advanced" : "general");
     setMessage("");
     setFailed(false);
   }
 
-  /** Add a draft from the source profile's visible General fields. */
+  /** Seed a draft from its source, with a separate copy of Advanced settings. */
   function appendDraft(sourceIndex: number, editName: boolean) {
     const source = drafts[sourceIndex];
     const { host, port, username, savePassword } = source?.general ?? profile;
@@ -175,10 +188,12 @@ function ConnectionForm({
     let name = source ? `${base} 1` : base;
     let suffix = source ? 2 : 1;
     while (drafts.some((item) => item.name === name)) name = `${base} ${suffix++}`;
-    setDrafts((previous) => [...previous, { name, general: { host, port, username, savePassword }, password: "" }]);
+    const advanced = { ...(source?.advanced ?? profile.mysqlAdvanced ?? defaultMysqlAdvanced) };
+    const newDraft = { name, general: { host, port, username, savePassword }, password: "",
+      advanced, driverVersion: source?.driverVersion ?? driverVersion };
+    setDrafts((previous) => [...previous, newDraft]);
     selectDraft(drafts.length);
     if (editName) {
-      setSection("general");
       setEditingDraft(drafts.length);
     }
   }
@@ -481,10 +496,10 @@ function ConnectionForm({
         {mysql && (
           <div className="connection-form-body connection-advanced" id="mysql-advanced-panel"
             role="tabpanel" aria-labelledby="mysql-advanced-tab" hidden={section !== "advanced"}>
-            <MysqlAdvanced value={profile.mysqlAdvanced} chinese={chinese} disabled={busy}
-              settingsLocation={settingsLocation} changeSettingsLocation={setSettingsLocation}
-              driverVersion={driverVersion} changeDriverVersion={setDriverVersion}
-              change={(value) => field("mysqlAdvanced", value)} openCompatibility={() => {
+            <MysqlAdvanced value={draft?.advanced ?? profile.mysqlAdvanced} chinese={chinese} disabled={busy}
+              settingsLocation={settingsLocation} sharedLocation={Boolean(draft)} changeSettingsLocation={setSettingsLocation}
+              driverVersion={draft?.driverVersion ?? driverVersion} changeDriverVersion={changeDriver}
+              change={changeAdvanced} openCompatibility={draft ? undefined : () => {
                 setCompatibilityVisible(true);
                 setSection("compatibility");
                 requestAnimationFrame(() => document.getElementById("mysql-compatibility-tab")?.focus());
@@ -555,8 +570,8 @@ function ConnectionForm({
           </div>
         )}
         {drafts.length > 0 && <p id="mysql-profile-preview" className="connection-message" role="status">
-          {chinese ? "副配置档仅供预览。可编辑常规和共享备注，保存和切换活动配置档待接入。"
-            : "Additional profiles are a preview. You can edit General and shared Remarks. Saving and switching the active profile are pending."}
+          {chinese ? "副配置档仅供预览。可编辑常规、高级和共享备注，保存和切换活动配置档待接入。"
+            : "Additional profiles are a preview. You can edit General, Advanced, and shared Remarks. Saving and switching the active profile are pending."}
         </p>}
         <div className="dialog-actions">
           {mysql && <button type="button" title={profileToggleLabel} aria-label={profileToggleLabel} aria-pressed={profilesOpen}
