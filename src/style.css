@@ -729,22 +729,6 @@ input::placeholder {
   color: var(--muted);
   font-size: 11px;
 }
-.ai-panel {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px;
-  border-bottom: 1px solid var(--border);
-  max-height: 220px;
-  overflow: auto;
-}
-.ai-panel textarea {
-  flex: 1;
-  color: var(--text);
-  background: var(--field);
-  border: 1px solid var(--border);
-}
-.ai-panel pre,
 .sql-preview {
   white-space: pre-wrap;
   max-height: 280px;
@@ -1421,4 +1405,68 @@ input::placeholder {
 .mysql-profile-confirm button {
   flex: 1;
   border-radius: 16px;
+}
+
+/* The main workspace keeps neutral surfaces and stronger pane dividers in dark mode. */
+:root[data-theme="dark"] .app-shell > :is(.toolbar, .panes, .status) {
+  --bg: #252628;
+  --tree: #2f3031;
+  --toolbar: #252628;
+  --panel: #222324;
+  --border: #414244;
+  --field: #2d2e30;
+  --stripe: #2b2c2e;
+}
+:root[data-theme="dark"] .app-shell .center,
+:root[data-theme="dark"] .app-shell .inspector {
+  background: var(--bg);
+}
+:root[data-theme="dark"] .app-shell .navigation,
+:root[data-theme="dark"] .app-shell .inspector {
+  border-color: #171819;
+}
+:root[data-theme="dark"] .app-shell .tabs {
+  background: #38393a;
+}
+:root[data-theme="dark"] .app-shell .tabs > button[aria-selected="true"] {
+  --selected: #151617;
+}
+.settings-appearance {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.appearance-preview {
+  --preview-toolbar: #ededee;
+  --preview-tree: #e1e5ea;
+  --preview-body: #fff;
+  --preview-line: #8a959e;
+  display: grid;
+  grid-template: 11px 1fr / 22px 1fr 14px;
+  width: 80px;
+  height: 50px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--preview-body);
+  overflow: hidden;
+}
+.appearance-preview[data-dark="true"] {
+  --preview-toolbar: #38393a;
+  --preview-tree: #2f3031;
+  --preview-body: #252628;
+  --preview-line: #7f848e;
+}
+.appearance-preview > div:first-child {
+  grid-column: 1 / -1;
+  background: repeating-linear-gradient(90deg, var(--preview-line) 0 4px, transparent 4px 8px) 5px 4px / 44px 3px no-repeat var(--preview-toolbar);
+}
+.appearance-preview > div:nth-child(2),
+.appearance-preview > div:last-child {
+  background: repeating-linear-gradient(180deg, var(--preview-line) 0 1px, transparent 1px 5px) 4px 5px / 55% 24px no-repeat var(--preview-tree);
+}
+.appearance-preview > div:nth-child(3) {
+  margin: 5px 4px;
+  border: 1px solid var(--preview-line);
+  background: repeating-linear-gradient(180deg, transparent 0 5px, var(--preview-tree) 5px 10px);
 }

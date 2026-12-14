@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { useSqlEditor } from "./useSqlEditor";
 import {
-  Bot,
   Braces,
   Clock3,
   Code2,
@@ -26,7 +25,6 @@ const sections = [
   ["insight", "Code Insight", "代码智能", Braces],
   ["editor", "Editor", "编辑器", Code2],
   ["records", "Records", "记录", Table2],
-  ["ai", "AI", "AI", Bot],
   ["recovery", "Auto Recovery", "自动恢复", Clock3],
   ["environment", "Environment", "环境", MonitorCog],
   ["logging", "Logging", "日志", FileClock],
@@ -83,7 +81,6 @@ const keys: Record<Section, (keyof Preferences)[]> = {
     "gridZoom",
     "pendingColor",
   ],
-  ai: ["showAI", "aiEnabled", "aiEndpoint", "aiModel", "aiLanguage"],
   recovery: ["queryAutosave"],
   environment: ["externalEditor"],
   logging: [
@@ -306,7 +303,7 @@ export function Settings({ locale, language, theme, dark, setTheme, close, initi
             <>
               <div className="settings-row">
                 <div>{l("Appearance", "外观")}</div>
-                <div>
+                <div className="settings-appearance">
                   <select
                     aria-label={l("Appearance", "外观")}
                     value={theme}
@@ -322,6 +319,9 @@ export function Settings({ locale, language, theme, dark, setTheme, close, initi
                     <option value="light">{l("Light", "浅色")}</option>
                     <option value="dark">{l("Dark", "深色")}</option>
                   </select>
+                  <div className="appearance-preview" data-dark={dark} aria-hidden="true">
+                    <div /><div /><div /><div />
+                  </div>
                 </div>
               </div>
               <div className="settings-row">
@@ -664,54 +664,6 @@ export function Settings({ locale, language, theme, dark, setTheme, close, initi
                   {planned("Bar and spotlight colors", "条形图和高亮颜色")}
                   {planned("MongoDB time zone offset", "MongoDB 时区偏移")}
                 </div>
-              </div>
-            </>
-          )}
-          {section === "ai" && (
-            <>
-              <div className="settings-row">
-                <div>AI</div>
-                <div>
-                  {check("showAI", "Show AI features", "显示 AI 功能")}
-                  {check("aiEnabled", "Enable AI Assistant", "启用 AI 助手")}
-                  <p className="muted">
-                    {l(
-                      "Configure a compatible chat-completions service. Each request is sent only when you click Ask AI.",
-                      "配置兼容 chat-completions 的服务，每次点击询问 AI 时发送请求。",
-                    )}
-                  </p>
-                </div>
-              </div>
-              {(["aiEndpoint", "aiModel"] as const).map((key) => (
-                <div className="settings-row" key={key}>
-                  <label htmlFor={key}>
-                    {key === "aiEndpoint"
-                      ? l("Service URL", "服务地址")
-                      : l("Model", "模型")}
-                  </label>
-                  <input
-                    id={key}
-                    value={prefs[key]}
-                    placeholder={
-                      key === "aiEndpoint"
-                        ? "https://host/v1/chat/completions"
-                        : "model-name"
-                    }
-                    onChange={(event) => set(key, event.target.value)}
-                  />
-                </div>
-              ))}
-              <div className="settings-row">
-                <div>{l("Ask AI Language", "AI 回复语言")}</div>
-                <select
-                  aria-label={l("Ask AI Language", "AI 回复语言")}
-                  value={prefs.aiLanguage}
-                  onChange={(event) => set("aiLanguage", event.target.value)}
-                >
-                  <option value="auto">{l("Auto", "自动")}</option>
-                  <option value="zh-CN">简体中文</option>
-                  <option value="en">English</option>
-                </select>
               </div>
             </>
           )}

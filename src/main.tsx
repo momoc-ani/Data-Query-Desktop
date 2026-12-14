@@ -4,7 +4,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import {
-  Bot,
+  Workflow,
   ChartNoAxesColumn,
   Download,
   Upload,
@@ -31,7 +31,6 @@ import {
   Star,
   Table2,
   Unplug,
-  Users,
   X,
 } from "lucide-react";
 import { call, drivers, type DbObject, type Profile, type Saved } from "./api";
@@ -57,10 +56,9 @@ const tools = [
   ["tables", Table2],
   ["views", Eye],
   ["functions", FunctionSquare],
-  ["users", Users],
   ["queries", FileText],
   ["backup", HardDrive],
-  ["automation", Bot],
+  ["automation", Workflow],
   ["model", Network],
   ["bi", ChartNoAxesColumn],
 ] as const;

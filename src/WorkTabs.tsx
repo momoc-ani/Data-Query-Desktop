@@ -192,11 +192,6 @@ export function QueryWorkspace({
 }) {
   const { prefs } = usePreferences();
   const editor = useRef<ReactCodeMirrorRef>(null);
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [apiKey, setApiKey] = useState("");
-  const [aiAnswer, setAiAnswer] = useState("");
-  const [aiOpen, setAiOpen] = useState(false);
-  const [aiBusy, setAiBusy] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [selected, setSelected] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -238,27 +233,6 @@ export function QueryWorkspace({
         : []),
     ];
   }, [prefs, connection, sqlEditor.extensions, sqlEditor.large]);
-
-  /** Send an explicit AI request to the user-configured compatible service. */
-  async function askAI() {
-    setAiBusy(true);
-    try {
-      setAiAnswer(
-        await call<string>("ask_ai", {
-          endpoint: prefs.aiEndpoint,
-          model: prefs.aiModel,
-          apiKey,
-          prompt: aiPrompt,
-          sql: tab.sql,
-          language: prefs.aiLanguage,
-        }),
-      );
-    } catch (error) {
-      setAiAnswer(String(error));
-    } finally {
-      setAiBusy(false);
-    }
-  }
 
   /** Open the current SQL in the external editor selected in Environment settings. */
   async function externalEdit() {
@@ -361,40 +335,7 @@ export function QueryWorkspace({
             {t("externalEditor")}
           </button>
         )}
-        {prefs.showAI && (
-          <button
-            disabled={!prefs.aiEnabled}
-            onClick={() => setAiOpen(!aiOpen)}
-          >
-            {t("askAI")}
-          </button>
-        )}
       </div>
-      {aiOpen && (
-        <div className="ai-panel">
-          <input
-            type="password"
-            aria-label="API key"
-            placeholder="API key"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-          />
-          <textarea
-            aria-label={t("askAI")}
-            value={aiPrompt}
-            onChange={(event) => setAiPrompt(event.target.value)}
-          />
-          <button
-            disabled={
-              aiBusy || !aiPrompt.trim() || !prefs.aiEndpoint || !prefs.aiModel
-            }
-            onClick={() => void askAI()}
-          >
-            {t("askAI")}
-          </button>
-          {aiAnswer && <pre>{aiAnswer}</pre>}
-        </div>
-      )}
       {naming && (
         <form
           className="action-bar"
