@@ -198,7 +198,7 @@ async fn test_connection(
 // Discover databases for a draft without registering or replacing a workbench session.
 async fn preview_databases(
     state: tauri::State<'_, AppState>,
-    profile: Profile,
+    mut profile: Profile,
     password: String,
 ) -> Result<Vec<String>, String> {
     let verify = state
@@ -208,6 +208,8 @@ async fn preview_databases(
         .get("verifyCertificate")
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false);
+    // Listing databases in a draft does not run its initial script.
+    profile.mysql_advanced.initial_queries.clear();
     let db = database::connect_configured(&profile, &password, Some(""), verify).await?;
     let result = db.databases().await;
     // Release the preview pool even when database enumeration fails.

@@ -54,6 +54,69 @@ fn mysql_verifies_ca(ssl: &MysqlSsl) -> bool {
     ssl.use_ssl && ssl.use_authentication && ssl.verify_server_certificate
 }
 
+// Initialize each physical connection once. Keep the first failure so the pool cannot replay a partially executed script.
+async fn connect_mysql_with_initial_queries(
+    pool: sqlx::mysql::MySqlPoolOptions,
+    options: sqlx::mysql::MySqlConnectOptions,
+    script: &str,
+) -> Result<sqlx::MySqlPool, String> {
+    if script.trim().is_empty() {
+        return pool
+            .connect_with(options)
+            .await
+            .map_err(|error| error.to_string());
+    }
+
+    let timeout = pool.get_acquire_timeout();
+    let script: std::sync::Arc<str> = script.into();
+    let failure = std::sync::Arc::new(std::sync::OnceLock::<String>::new());
+    let failed = std::sync::Arc::new(tokio::sync::Notify::new());
+    let pool = pool.after_connect({
+        let failure = failure.clone();
+        let failed = failed.clone();
+        move |connection, _| {
+            let script = script.clone();
+            let failure = failure.clone();
+            let failed = failed.clone();
+            Box::pin(async move {
+                if failure.get().is_some() {
+                    return Err(sqlx::Error::Protocol(
+                        "MySQL initial queries failed earlier".into(),
+                    ));
+                }
+                // Execute the user-authored script as one MySQL batch, preserving SQL quoting and statement order.
+                let result = tokio::time::timeout(timeout, async {
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(script.as_ref()))
+                        .execute(connection)
+                        .await
+                })
+                .await;
+                let detail = match result {
+                    Ok(Ok(_)) => return Ok(()),
+                    Ok(Err(error)) => error.to_string(),
+                    Err(_) => "execution timed out".into(),
+                };
+                failure.get_or_init(|| format!("MySQL initial queries failed: {detail}"));
+                failed.notify_one();
+                // The user gets the database error above. The pool's tracing message excludes SQL and values.
+                Err(sqlx::Error::Protocol("MySQL initial queries failed".into()))
+            })
+        }
+    });
+    let notified = failed.notified();
+    let connecting = pool.connect_with(options);
+    futures_util::pin_mut!(notified, connecting);
+    match futures_util::future::select(notified, connecting).await {
+        futures_util::future::Either::Left(_) => Err(failure
+            .get()
+            .expect("failure recorded before notification")
+            .clone()),
+        futures_util::future::Either::Right((result, _)) => {
+            result.map_err(|error| error.to_string())
+        }
+    }
+}
+
 // Apply certificate verification to a newly opened database session.
 pub async fn connect_configured(
     profile: &Profile,
@@ -121,10 +184,13 @@ pub async fn connect_configured(
                     profile.mysql_advanced.connection_timeout_seconds as u64,
                 ));
             }
-            pool.connect_with(options)
-                .await
-                .map(Database::Mysql)
-                .map_err(|e| e.to_string())
+            connect_mysql_with_initial_queries(
+                pool,
+                options,
+                &profile.mysql_advanced.initial_queries,
+            )
+            .await
+            .map(Database::Mysql)
         }
         "postgres" => {
             let options = sqlx::postgres::PgConnectOptions::new()
@@ -763,6 +829,32 @@ mod tests {
                 panic!("Client certificate was used with authentication disabled");
             };
             assert!(error.contains("1045"), "{error}");
+        });
+    }
+
+    // Check SQL order, session scope and the first failure on a dedicated MySQL instance.
+    #[test]
+    #[ignore = "requires an isolated MySQL instance"]
+    fn mysql_initial_queries_local_smoke() {
+        tauri::async_runtime::block_on(async {
+            let mut profile = tls_test_profile();
+            profile.mysql_advanced.initial_queries =
+                "SET @qd_init = 'a;b';\nSET @qd_init = CONCAT(@qd_init, 'c');".into();
+            for database in [None, Some("")] {
+                let db = connect(&profile, "querydesk-test", database).await.unwrap();
+                let result = db.query("SELECT @qd_init").await.unwrap();
+                assert_eq!(result[0].rows[0][0], "a;bc");
+                db.close().await;
+            }
+            profile.mysql_advanced.initial_queries =
+                "SELECT querydesk_missing_init_column; SET @qd_init = 1;".into();
+            let Err(error) = connect(&profile, "querydesk-test", None).await else {
+                panic!("Invalid initial query left the connection open");
+            };
+            assert!(
+                error.contains("1054") && error.contains("MySQL initial queries failed"),
+                "{error}"
+            );
         });
     }
 
