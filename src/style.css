@@ -1291,3 +1291,134 @@ input::placeholder {
 .mysql-settings-location-field input { flex: 1; min-width: 0; }
 .mysql-settings-location-field button { width: 26px; padding: 2px; }
 .mysql-settings-location-field .error { grid-column: 1 / -1; }
+
+.mysql-connection-dialog {
+  position: relative;
+}
+.mysql-connection-dialog.with-profiles {
+  --mysql-profile-width: clamp(130px, 24vw, 200px);
+  padding-inline-start: var(--mysql-profile-width);
+}
+.mysql-connection-dialog.with-profiles .dialog-title {
+  padding-block: 7px 4px;
+}
+.mysql-connection-dialog.with-profiles .connection-sections {
+  padding-block: 4px 6px;
+}
+.mysql-connection-dialog.with-profiles .form-grid {
+  width: min(480px, 100%);
+  margin-inline-start: max(0px, calc(50% - 329px));
+  grid-template-columns: minmax(80px, 172px) minmax(0, 300px);
+}
+.mysql-profile-sidebar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--mysql-profile-width);
+  display: flex;
+  flex-direction: column;
+  padding: 34px 10px 10px;
+  background: var(--bg);
+  border-inline-end: 1px solid var(--border);
+}
+.mysql-profile-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 4px 7px;
+  color: var(--muted);
+}
+.mysql-profile-heading .icon-button {
+  color: inherit;
+  flex-shrink: 0;
+}
+.mysql-profile-list {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  min-height: 0;
+  overflow: auto;
+}
+.mysql-profile-row,
+.mysql-profile-name-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.mysql-profile-row {
+  display: block;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: transparent;
+}
+.mysql-profile-row:first-child[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text) 14%, var(--bg));
+}
+.mysql-profile-row:not(:first-child)[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--bg);
+}
+.mysql-profile-row:focus-visible {
+  outline-offset: -2px;
+}
+.mysql-profile-active {
+  color: var(--muted);
+  margin-inline-start: 4px;
+}
+.mysql-profile-name-input {
+  border-color: var(--accent);
+}
+.mysql-selected-profile {
+  margin: 0;
+  padding: 8px 12px 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.mysql-selected-profile + .connection-diagram {
+  padding-top: 8px;
+}
+.mysql-connection-dialog #conn-name[readonly] {
+  color: var(--muted);
+}
+.mysql-connection-dialog .dialog-actions > button[aria-pressed="true"] {
+  color: var(--accent);
+}
+.mysql-connection-dialog.with-profiles .dialog-actions {
+  flex-wrap: wrap;
+}
+.mysql-profile-confirm {
+  width: min(260px, 90vw);
+  padding: 18px 15px 15px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: 0 12px 30px var(--shadow);
+}
+.mysql-profile-confirm::backdrop {
+  background: rgb(0 0 0 / 22%);
+}
+.mysql-profile-confirm h3 {
+  margin: 0 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.mysql-profile-confirm p {
+  margin: 5px 6px 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.mysql-profile-confirm > div {
+  display: flex;
+  gap: 8px;
+}
+.mysql-profile-confirm button {
+  flex: 1;
+  border-radius: 16px;
+}

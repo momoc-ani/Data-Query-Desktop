@@ -262,6 +262,17 @@ QueryDesk 在每条新物理连接上执行一次，包括测试连接和正式�
 - [副配置档编辑](navicat-mysql-profiles.png)
 - [保存时切换活动配置档确认](navicat-mysql-profile-confirm.png)
 
+## QueryDesk 连接配置档侧栏
+
+2026-12-14 以已留存的原版主档、选中副档和活动档切换确认截图为依据。用同一组本机示例端口 `43306` 和 `43307` 演示草稿切换。屏幕中的连接及密码均为浏览器测试数据。
+
+- [中文浅色，主档与侧栏](../screenshots/querydesk-mysql-profile-panel-zh.png)
+- [中文浅色，选中副档](../screenshots/querydesk-mysql-profile-draft-zh.png)
+- [英文深色，选中副档](../screenshots/querydesk-mysql-profile-draft-en-dark.png)
+- [中文浅色，活动档切换确认](../screenshots/querydesk-mysql-profile-confirm-zh.png)
+
+打开侧栏前后窗口外框均为 900 × 700。新增时行内编辑名称。选择副档后连接名称只读，主档保留「活动」标记。副档预览支持常规字段和共享备注。密码框初始为空，原版是否继承密码待核对。确认窗口提供两个操作，当前均返回编辑界面，实际保存和切换待接入。
+
 ## 待补截图
 
 - HTTP 代理配置窗口，本轮点击入口后未观察到窗口打开。

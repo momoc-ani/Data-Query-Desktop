@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, Database, FolderOpen, LockKeyhole, Server, X } from "lucide-react";
+import { AlertTriangle, Database, FolderOpen, LockKeyhole, PanelLeft, Server, X } from "lucide-react";
 import { call, defaultMysqlAdvanced, defaultMysqlSsl, drivers, type Kind, type Profile } from "./api";
 import type { Locale, Translate } from "./i18n";
 import { ConnectionUriDialog } from "./ConnectionUriDialog";
@@ -10,6 +10,7 @@ import { MysqlAdvanced } from "./MysqlAdvanced";
 import { MysqlCompatibility } from "./MysqlCompatibility";
 import { MysqlSsl } from "./MysqlSsl";
 import { MysqlHttp } from "./MysqlHttp";
+import { MysqlProfileConfirm, MysqlProfiles, type MysqlProfileDraft } from "./MysqlProfiles";
 import { MysqlSsh } from "./MysqlSsh";
 
 const mysqlTabs = [
@@ -119,19 +120,67 @@ function ConnectionForm({
   const advancedPreview = profile.kind === "mysql" && (driverVersion === "Legacy" || settingsLocation.trim() !== "");
   const [compatibilityVisible, setCompatibilityVisible] = useState(false);
   const [compatibilityEnabled, setCompatibilityEnabled] = useState(false);
-  const tabs = mysqlTabs.filter(([key]) => key !== "compatibility" || compatibilityVisible);
   const [tunnel, setTunnel] = useState<"ssh" | "http">();
-  const sshEnabled = tunnel === "ssh";
-  const httpEnabled = tunnel === "http";
   const [password, setPassword] = useState(currentPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [uriOpen, setUriOpen] = useState(false);
+  const [profilesOpen, setProfilesOpen] = useState(false);
+  const [drafts, setDrafts] = useState<MysqlProfileDraft[]>([]);
+  const [selectedDraft, setSelectedDraft] = useState(-1);
+  const [editingDraft, setEditingDraft] = useState<number>();
+  const [confirmDraft, setConfirmDraft] = useState(false);
+  const draft = drafts[selectedDraft];
+  const general = draft?.general ?? profile;
+  const displayedPassword = draft ? draft.password : password;
+  const sshEnabled = !draft && tunnel === "ssh";
+  const httpEnabled = !draft && tunnel === "http";
+  const tabs = mysqlTabs.filter(([key]) => key !== "compatibility" || (!draft && compatibilityVisible));
+  const availableTabs = draft ? tabs.filter(([key]) => key === "general" || key === "remarks") : tabs;
+  const profileToggleLabel = locale === "zh-CN" ? "显示或隐藏连接配置档" : "Hide or show the Connection Profile";
 
   /** Update one connection property while retaining the other fields. */
   function field<K extends keyof Profile>(key: K, value: Profile[K]) {
     setProfile((p) => ({ ...p, [key]: value }));
+  }
+
+  /** Update the general field in the selected draft or in the main connection. */
+  function generalField<K extends keyof MysqlProfileDraft["general"]>(key: K, value: Profile[K]) {
+    if (!draft) field(key, value);
+    else setDrafts((previous) => previous.map((item, index) => index === selectedDraft
+      ? { ...item, general: { ...item.general, [key]: value } } : item));
+  }
+
+  /** Keep the password typed for this draft separate from the main connection password. */
+  function changePassword(value: string) {
+    if (!draft) setPassword(value);
+    else setDrafts((previous) => previous.map((item, index) => index === selectedDraft ? { ...item, password: value } : item));
+  }
+
+  /** Show the chosen draft without changing which profile is active. */
+  function selectDraft(index: number) {
+    setSelectedDraft(index);
+    if (index !== -1 && section !== "remarks") setSection("general");
+    setMessage("");
+    setFailed(false);
+  }
+
+  /** Copy the main connection fields verified in the original General tab. */
+  function addDraft() {
+    const { host, port, username, savePassword } = profile;
+    const name = locale === "zh-CN" ? "新配置档" : "New Profile";
+    setDrafts((previous) => [...previous, { name, general: { host, port, username, savePassword }, password: "" }]);
+    selectDraft(drafts.length);
+    setSection("general");
+    setEditingDraft(drafts.length);
+  }
+
+  /** Commit the inline name, keeping the default if the input was cleared. */
+  function finishRename(index: number, name: string) {
+    setDrafts((previous) => previous.map((item, itemIndex) => itemIndex === index
+      ? { ...item, name: name.trim() || item.name } : item));
+    setEditingDraft(undefined);
   }
 
   /** Choose an existing SQLite file or the path for a new one. */
@@ -157,7 +206,7 @@ function ConnectionForm({
 
   /** Move keyboard focus between the implemented connection tabs. */
   function switchSection(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const sections = tabs.map(([key]) => key);
+    const sections = availableTabs.map(([key]) => key);
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const offset = event.key === "ArrowLeft" ? -1 : 1;
@@ -178,6 +227,7 @@ function ConnectionForm({
 
   /** Refresh a draft's database choices with an isolated short-lived connection. */
   async function refreshDatabases() {
+    if (draft) return;
     setBusy(true);
     setMessage("");
     setFailed(false);
@@ -199,6 +249,7 @@ function ConnectionForm({
 
   /** Validate the profile and run the requested test or save operation. */
   async function submit(test: boolean) {
+    if (draft || (!test && drafts.length)) return;
     setBusy(true);
     setMessage("");
     setFailed(false);
@@ -235,28 +286,35 @@ function ConnectionForm({
   }
 
   const canTest =
-    !tunnel && !advancedPreview && !(profile.kind === "mysql" && compatibilityEnabled) && (profile.kind === "sqlite"
+    !draft && !tunnel && !advancedPreview && !(profile.kind === "mysql" && compatibilityEnabled) && (profile.kind === "sqlite"
       ? profile.path.trim()
       : profile.host.trim() &&
         profile.username.trim() &&
         Number.isInteger(profile.port) &&
         profile.port > 0 &&
         profile.port <= 65535);
-  const valid = Boolean(profile.name.trim() && canTest);
+  const valid = Boolean(profile.name.trim() && (draft
+    ? general.host.trim() && general.username.trim() && Number.isInteger(general.port) && general.port > 0 && general.port <= 65535
+    : !drafts.length && canTest));
   const mysql = profile.kind === "mysql";
   const chinese = locale === "zh-CN";
   return (
     <div className="modal-backdrop">
       <form
-        className={`dialog ${mysql ? "mysql-connection-dialog" : ""} ${mysql && section === "advanced" ? "advanced-active" : ""}`}
+        className={`dialog ${mysql ? "mysql-connection-dialog" : ""} ${mysql && section === "advanced" ? "advanced-active" : ""}${profilesOpen ? " with-profiles" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="connection-title"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid && !busy) void submit(false);
+          if (valid && !busy) {
+            if (draft) setConfirmDraft(true);
+            else void submit(false);
+          }
         }}
       >
+        {mysql && profilesOpen && <MysqlProfiles chinese={chinese} drafts={drafts} selected={selectedDraft}
+          editing={editingDraft} busy={busy} add={addDraft} select={selectDraft} finishRename={finishRename} />}
         <div className="dialog-title">
           <Database size={19} />
           <h2 id="connection-title">
@@ -279,19 +337,20 @@ function ConnectionForm({
               {tabs.map(([key, english, chineseLabel]) => (
                 <button key={key} type="button" role="tab" aria-selected={section === key}
                   aria-controls={`mysql-${key}-panel`} id={`mysql-${key}-tab`}
-                  tabIndex={section === key ? 0 : -1} disabled={busy}
+                  tabIndex={section === key ? 0 : -1} disabled={busy || !availableTabs.some(([available]) => available === key)}
                   onClick={() => setSection(key)} onKeyDown={switchSection}>
                   {chinese ? chineseLabel : english}
                 </button>
               ))}
             </div>
+            {draft && <p className="mysql-selected-profile">{chinese ? "配置档名称" : "Profile Name"}: {draft.name}</p>}
             <div className={`connection-diagram ${failed ? "failed" : ""}`} aria-hidden="true">
               <div><Database size={36} strokeWidth={1.3} /><span>QueryDesk</span></div>
               <span className="connection-line">
-                {(sshEnabled || (!httpEnabled && profile.mysqlSsl?.useSsl)) && <LockKeyhole className="connection-ssl-lock" size={14} />}
+                {!draft && (sshEnabled || (!httpEnabled && profile.mysqlSsl?.useSsl)) && <LockKeyhole className="connection-ssl-lock" size={14} />}
                 {failed && <AlertTriangle size={14} />}
               </span>
-              {tunnel && <>
+              {!draft && tunnel && <>
                 <div><Server size={30} strokeWidth={1.5} /><span>{tunnel.toUpperCase()} {chinese ? "服务器" : "server"}</span></div>
                 <span className="connection-line">{sshEnabled && <LockKeyhole className="connection-ssl-lock" size={14} />}</span>
               </>}
@@ -336,6 +395,7 @@ function ConnectionForm({
             id="conn-name"
             autoFocus
             value={profile.name}
+            readOnly={Boolean(draft)}
             onChange={(e) => field("name", e.target.value)}
             required
           />
@@ -367,8 +427,8 @@ function ConnectionForm({
               <label htmlFor="conn-host">{t("host")}</label>
               <input
                 id="conn-host"
-                value={profile.host}
-                onChange={(e) => field("host", e.target.value)}
+                value={general.host}
+                onChange={(e) => generalField("host", e.target.value)}
                 required
               />
               <label htmlFor="conn-port">{t("port")}</label>
@@ -377,37 +437,35 @@ function ConnectionForm({
                 type="number"
                 min={1}
                 max={65535}
-                value={profile.port}
-                onChange={(e) => field("port", Number(e.target.value))}
+                value={general.port}
+                onChange={(e) => generalField("port", Number(e.target.value))}
                 required
               />
               <label htmlFor="conn-user">{t("username")}</label>
               <input
                 id="conn-user"
-                value={profile.username}
-                onChange={(e) => field("username", e.target.value)}
+                value={general.username}
+                onChange={(e) => generalField("username", e.target.value)}
                 required
               />
               <label htmlFor="conn-password">{t("password")}</label>
               <input
                 id="conn-password"
                 type="password"
-                placeholder={profile.savePassword ? undefined : t("sessionPassword")}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                placeholder={general.savePassword ? undefined : t("sessionPassword")}
+                value={displayedPassword}
+                onChange={(e) => changePassword(e.target.value)}
               />
               {mysql && <label className="connection-save-password">
-                <input type="checkbox" checked={Boolean(profile.savePassword)} disabled={busy}
-                  onChange={(event) => field("savePassword", event.target.checked)} />
+                <input type="checkbox" checked={Boolean(general.savePassword)} disabled={busy}
+                  onChange={(event) => generalField("savePassword", event.target.checked)} />
                 {t("savePassword")}
               </label>}
-              <label htmlFor="conn-db">{t("database")}</label>
-              <input
-                id="conn-db"
-                placeholder={t("databaseHint")}
-                value={profile.database}
-                onChange={(e) => field("database", e.target.value)}
-              />
+              {!draft && <>
+                <label htmlFor="conn-db">{t("database")}</label>
+                <input id="conn-db" placeholder={t("databaseHint")} value={profile.database}
+                  onChange={(e) => field("database", e.target.value)} />
+              </>}
             </>
           )}
         </div>
@@ -473,11 +531,11 @@ function ConnectionForm({
               : "* Changes will be applied to all connection profiles."}</p>
           </div>
         )}
-        {advancedPreview && <p className="connection-message" role="status">
+        {!draft && advancedPreview && <p className="connection-message" role="status">
           {chinese ? "设置目录和 Legacy 驱动仅供预览。清空设置目录并选择 Default 后可保存和测试。"
             : "Settings location and Legacy are preview options. Clear the location and select Default to save or test."}
         </p>}
-        {tunnel && <div className="connection-message" role="status"><Server size={15} />
+        {!draft && tunnel && <div className="connection-message" role="status"><Server size={15} />
           {chinese ? `${tunnel.toUpperCase()} 草稿预览。隧道接通后即可保存和测试。` : `${tunnel.toUpperCase()} draft preview. Saving and testing are available once tunnel support is connected.`}
         </div>}
         {message && (
@@ -488,8 +546,14 @@ function ConnectionForm({
               onClick={() => { setMessage(""); setFailed(false); }}><X size={14} /></button>
           </div>
         )}
+        {drafts.length > 0 && <p id="mysql-profile-preview" className="connection-message" role="status">
+          {chinese ? "副配置档仅供预览。可编辑常规和共享备注，保存和切换活动配置档待接入。"
+            : "Additional profiles are a preview. You can edit General and shared Remarks. Saving and switching the active profile are pending."}
+        </p>}
         <div className="dialog-actions">
-          {mysql && <button type="button" disabled={busy || Boolean(tunnel)} onClick={() => setUriOpen(true)}>URI</button>}
+          {mysql && <button type="button" title={profileToggleLabel} aria-label={profileToggleLabel} aria-pressed={profilesOpen}
+            disabled={busy} onClick={() => setProfilesOpen((previous) => !previous)}><PanelLeft size={16} /></button>}
+          {mysql && <button type="button" disabled={busy || Boolean(draft || tunnel)} onClick={() => setUriOpen(true)}>URI</button>}
           <button
             type="button"
             disabled={!canTest || busy}
@@ -509,6 +573,7 @@ function ConnectionForm({
           </button>
         </div>
       </form>
+      {confirmDraft && draft && <MysqlProfileConfirm chinese={chinese} name={draft.name} close={() => setConfirmDraft(false)} />}
       {uriOpen && <ConnectionUriDialog profile={profile} password={password} locale={locale} t={t}
         close={() => setUriOpen(false)}
         apply={(next, nextPassword) => {
