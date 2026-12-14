@@ -141,6 +141,19 @@ SSH 开启，端口 22，密码认证，保存密码勾选。连接示意图显�
 
 ![SSH 密码与公钥认证](navicat-mysql-ssh-combined.png)
 
+### QueryDesk SSH 界面预览
+
+在 Navicat Premium 18.0.6 第二实例用临时草稿复核。SSH 默认关闭，开启后端口为 22，密码认证默认勾选保存密码。切换到密码和公钥时，同时显示密码、私钥和口令，两个保存选项初始未勾选。操作只涉及表单，未发起 SSH 连接。[原版复核截图](navicat-mysql-ssh-combined-recheck.png)
+
+QueryDesk 的 SSH 字段暂存在当前表单，切换页签或关闭再开启隧道时保留。启用 SSH 时禁用保存、测试连接、刷新数据库列表及 URI 入口，界面显示预览状态。私钥选择只回填路径。浏览器验收用模拟文件选择验证回填，通过桌面接口调用记录确认未发起连接或保存。macOS 调试包已构建，原生文件选择仍待验收。
+
+| QueryDesk 状态 | 截图 |
+| --- | --- |
+| 隧道关闭 | [默认状态](../screenshots/querydesk-mysql-ssh-disabled.png) |
+| 密码认证 | [密码表单](../screenshots/querydesk-mysql-ssh-password.png) |
+| 公钥认证 | [公钥表单](../screenshots/querydesk-mysql-ssh-public-key.png) |
+| 组合认证 | [英文深色界面](../screenshots/querydesk-mysql-ssh-combined-en-dark.png) |
+
 ### HTTP 隧道与认证开启
 
 HTTP 隧道和认证均开启，用户名、密码、Base64 开关及代理入口可用。
