@@ -162,6 +162,18 @@ export async function installDesktopMenu(
       }
       await entry.item.setChecked(checked);
     }
+    const currentOrder = [...windowTabs.keys()];
+    if (next.workspaceTabs.some(({ id }, index) => currentOrder[index] !== id)) {
+      // Reattach only workspace entries, leaving system-managed items in place.
+      for (const { id } of next.workspaceTabs) {
+        const entry = windowTabs.get(id);
+        if (!entry) continue;
+        await windowMenu.remove(entry.item);
+        await windowMenu.append(entry.item);
+        windowTabs.delete(id);
+        windowTabs.set(id, entry);
+      }
+    }
     const enabled = next.workspaceTabs.length > 1;
     await previousTab.setEnabled(enabled);
     await nextTab.setEnabled(enabled);

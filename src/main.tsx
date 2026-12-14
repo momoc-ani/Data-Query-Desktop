@@ -120,6 +120,7 @@ function App() {
   const [dirtyTables, setDirtyTables] = useState<Record<string, boolean>>({});
   const [treeFields, setTreeFields] = useState<Record<string, string[]>>({});
   const [active, setActive] = useState("");
+  const draggedTab = useRef<string | undefined>(undefined);
   const [dialog, setDialog] = useState<{ profile?: Profile; password?: string }>();
   const [connectionMenu, setConnectionMenu] = useState<{
     profile: Profile;
@@ -685,6 +686,32 @@ function App() {
     setObject(undefined);
   }
 
+  /** Move the dragged document beside the drop target and activate it. */
+  function dropWorkspaceTab(event: React.DragEvent<HTMLDivElement>, targetId: string) {
+    const sourceId = draggedTab.current;
+    if (!sourceId || sourceId === targetId) return;
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const after = event.clientX >= bounds.left + bounds.width / 2;
+    setTabs((current) => {
+      const source = current.find(({ id }) => id === sourceId);
+      if (!source) return current;
+      const reordered = current.filter(({ id }) => id !== sourceId);
+      const target = reordered.findIndex(({ id }) => id === targetId);
+      if (target < 0) return current;
+      reordered.splice(target + Number(after), 0, source);
+      return reordered;
+    });
+    setActive(sourceId);
+  }
+
+  /** Keep the browser drag payload local to the tab interaction. */
+  function startWorkspaceTabDrag(event: React.DragEvent<HTMLButtonElement>, id: string) {
+    draggedTab.current = id;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("application/x-querydesk-tab", id);
+  }
+
   /** Cycle through Objects and the open document tabs in their visual order. */
   function stepWorkspaceTab(direction: -1 | 1) {
     const ids = windowTabs.map(({ id }) => id);
@@ -1118,9 +1145,19 @@ function App() {
                   <div
                     className={`workspace-tab ${active === tab.id ? "selected" : ""}`}
                     key={tab.id}
+                    onDragOver={(event) => {
+                      if (draggedTab.current && draggedTab.current !== tab.id) {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                      }
+                    }}
+                    onDrop={(event) => dropWorkspaceTab(event, tab.id)}
                   >
                     <button
                       role="tab"
+                      draggable={tabs.length > 1}
+                      onDragStart={(event) => startWorkspaceTabDrag(event, tab.id)}
+                      onDragEnd={() => { draggedTab.current = undefined; }}
                       aria-selected={active === tab.id}
                       aria-label={unsaved ? `${title} · ${t("unsavedQuery")}` : title}
                       title={title}
