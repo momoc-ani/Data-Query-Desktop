@@ -323,7 +323,7 @@ input::placeholder {
   flex: none;
   background: var(--tree);
   border-bottom: 1px solid var(--border);
-  overflow: auto hidden;
+  overflow: hidden;
 }
 .tabs button,
 .subtabs button {
@@ -333,14 +333,39 @@ input::placeholder {
   background: transparent;
 }
 .tabs > button:first-child {
+  flex: none;
   border-right: 1px solid var(--border);
   padding-inline: 13px;
 }
 .workspace-tab {
   display: flex;
+  flex: none;
   min-width: 70px;
   max-width: 190px;
   border-right: 1px solid var(--border);
+}
+.workspace-tab-strip {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.workspace-tab-viewport {
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.workspace-tab-track {
+  display: flex;
+  width: max-content;
+  height: 100%;
+}
+.tabs .tab-scroll {
+  flex: 0 0 22px;
+  padding: 0;
+  color: var(--muted);
+}
+.tabs .new-tab {
+  flex: none;
 }
 .workspace-tab button:first-child {
   min-width: 0;

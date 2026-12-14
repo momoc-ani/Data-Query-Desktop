@@ -37,6 +37,7 @@ import {
 import { call, drivers, type DbObject, type Profile, type Saved } from "./api";
 import { initialLocale, translator, type Locale } from "./i18n";
 import { MysqlOtherMenu, MysqlOtherObjects, type MysqlOtherKind } from "./MysqlOtherObjects";
+import { WorkspaceTabStrip } from "./WorkspaceTabStrip";
 import { ConnectionDialog } from "./ConnectionDialog";
 import {
   QueryWorkspace,
@@ -1075,40 +1076,42 @@ function App() {
               <Folder size={14} />
               {t("objects")}
             </button>
-            {tabs.map((tab) => {
-              const title = workspaceTabTitle(tab);
-              const unsaved = isUnsavedQuery(tab);
-              return (
-                <div
-                  className={`workspace-tab ${active === tab.id ? "selected" : ""}`}
-                  key={tab.id}
-                >
-                  <button
-                    role="tab"
-                    aria-selected={active === tab.id}
-                    aria-label={unsaved ? `${title} · ${t("unsavedQuery")}` : title}
-                    title={title}
-                    onClick={() => setActive(tab.id)}
+            <WorkspaceTabStrip active={active} t={t}>
+              {tabs.map((tab) => {
+                const title = workspaceTabTitle(tab);
+                const unsaved = isUnsavedQuery(tab);
+                return (
+                  <div
+                    className={`workspace-tab ${active === tab.id ? "selected" : ""}`}
+                    key={tab.id}
                   >
-                    {unsaved && <span className="workspace-tab-unsaved" aria-hidden="true" />}
-                    {tab.type === "table" ? (
-                      <Table2 size={15} />
-                    ) : (
-                      <FileText size={15} />
-                    )}
-                    <span className="workspace-tab-label">{title}</span>
-                  </button>
-                  <button
-                    className="tab-close"
-                    title={t("close")}
-                    aria-label={`${t("close")} ${tab.name || t("untitled")}`}
-                    onClick={() => closeTab(tab)}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              );
-            })}
+                    <button
+                      role="tab"
+                      aria-selected={active === tab.id}
+                      aria-label={unsaved ? `${title} · ${t("unsavedQuery")}` : title}
+                      title={title}
+                      onClick={() => setActive(tab.id)}
+                    >
+                      {unsaved && <span className="workspace-tab-unsaved" aria-hidden="true" />}
+                      {tab.type === "table" ? (
+                        <Table2 size={15} />
+                      ) : (
+                        <FileText size={15} />
+                      )}
+                      <span className="workspace-tab-label">{title}</span>
+                    </button>
+                    <button
+                      className="tab-close"
+                      title={t("close")}
+                      aria-label={`${t("close")} ${tab.name || t("untitled")}`}
+                      onClick={() => closeTab(tab)}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                );
+              })}
+            </WorkspaceTabStrip>
             <button
               className="new-tab icon-button"
               title={t("newQuery")}
