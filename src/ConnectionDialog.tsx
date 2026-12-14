@@ -166,14 +166,21 @@ function ConnectionForm({
     setFailed(false);
   }
 
-  /** Copy the main connection fields verified in the original General tab. */
-  function addDraft() {
-    const { host, port, username, savePassword } = profile;
-    const name = locale === "zh-CN" ? "新配置档" : "New Profile";
+  /** Add a draft from the source profile's visible General fields. */
+  function appendDraft(sourceIndex: number, editName: boolean) {
+    const source = drafts[sourceIndex];
+    const { host, port, username, savePassword } = source?.general ?? profile;
+    const defaultName = locale === "zh-CN" ? "新配置档" : "New Profile";
+    const base = source?.name ?? defaultName;
+    let name = source ? `${base} 1` : base;
+    let suffix = source ? 2 : 1;
+    while (drafts.some((item) => item.name === name)) name = `${base} ${suffix++}`;
     setDrafts((previous) => [...previous, { name, general: { host, port, username, savePassword }, password: "" }]);
     selectDraft(drafts.length);
-    setSection("general");
-    setEditingDraft(drafts.length);
+    if (editName) {
+      setSection("general");
+      setEditingDraft(drafts.length);
+    }
   }
 
   /** Commit the inline name, keeping the default if the input was cleared. */
@@ -314,7 +321,8 @@ function ConnectionForm({
         }}
       >
         {mysql && profilesOpen && <MysqlProfiles chinese={chinese} drafts={drafts} selected={selectedDraft}
-          editing={editingDraft} busy={busy} add={addDraft} select={selectDraft} finishRename={finishRename} />}
+          editing={editingDraft} busy={busy} add={() => appendDraft(-1, true)} select={selectDraft}
+          duplicate={(index) => appendDraft(index, false)} rename={setEditingDraft} finishRename={finishRename} />}
         <div className="dialog-title">
           <Database size={19} />
           <h2 id="connection-title">

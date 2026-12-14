@@ -273,6 +273,17 @@ QueryDesk 在每条新物理连接上执行一次，包括测试连接和正式�
 
 打开侧栏前后窗口外框均为 900 × 700。新增时行内编辑名称。选择副档后连接名称只读，主档保留「活动」标记。副档预览支持常规字段和共享备注。密码框初始为空，原版是否继承密码待核对。确认窗口提供两个操作，当前均返回编辑界面，实际保存和切换待接入。
 
+### 配置档右键菜单
+
+2026-12-14 在 macOS 试用实例新建本机临时草稿，原版副档的右键菜单依次为 `Set As Active Profile`、`Duplicate Profile`、`Delete Profile` 和 `Rename`。主档处于活动状态时，仅复制可用。副档的 `Rename` 会选中行内名称，回车后同步更新表单上的配置档名称。复制主档会选中 `New Profile`，复制 `Standby` 会选中 `Standby 1`。副档的高级页可打开，设置目录一行只读。退出时取消了两轮临时草稿。
+
+- [原版行内改名](navicat-mysql-profile-rename.png)
+- [原版复制后的副档和高级页](navicat-mysql-profile-duplicate.png)
+- [QueryDesk 中文右键菜单](../screenshots/querydesk-mysql-profile-menu-zh.png)
+- [QueryDesk 英文深色行内改名](../screenshots/querydesk-mysql-profile-rename-en-dark.png)
+
+QueryDesk 的复制预览使用常规页草稿值，密码框初始留空。浏览器实测复制件端口分别可编辑，改名和右键菜单可用键盘操作。删除和设为活动目前为禁用菜单项。副档高级页的字段归属待逐项验证。
+
 ## 待补截图
 
 - HTTP 代理配置窗口，本轮点击入口后未观察到窗口打开。
