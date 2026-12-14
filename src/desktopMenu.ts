@@ -141,12 +141,14 @@ export async function installDesktopMenu(
     });
   }
 
-  /** Rebuild the macOS submenu before AppKit inserts its own window entries. */
+  /** Preserve macOS menu entry order when tabs open, close or move. */
   async function replaceMacWindowMenu(menu: Menu, position: number, next: DesktopMenuState) {
-    const ordered = new Map<string, { item: CheckMenuItem; title: string }>();
+    const desired = new Set(next.workspaceTabs.map(({ id }) => id));
+    const ordered = new Map([...windowTabs].filter(([id]) => desired.has(id)));
     for (const { id, title } of next.workspaceTabs) {
-      ordered.set(id, windowTabs.get(id) ?? { item: await createWindowTab(id, title, next.activeTab), title });
+      if (!ordered.has(id)) ordered.set(id, { item: await createWindowTab(id, title, next.activeTab), title });
     }
+    // Assemble the submenu before AppKit inserts its system window entries.
     const replacement = await createWindowMenu([...ordered.values()].map(({ item }) => item));
     await menu.remove(windowMenu);
     await menu.insert(replacement, position);
@@ -159,7 +161,7 @@ export async function installDesktopMenu(
     await Promise.all(removed.map(([, entry]) => entry.item.close()));
   }
 
-  /** Keep Window entries in the same order as the open workspace tabs. */
+  /** Refresh Window entries and their check marks for the active workspace. */
   async function updateWindowTabs(next: DesktopMenuState) {
     const desired = new Set(next.workspaceTabs.map(({ id }) => id));
     for (const [id, entry] of windowTabs) {
@@ -190,7 +192,7 @@ export async function installDesktopMenu(
       await entry.item.setChecked(checked);
     }
     const currentOrder = [...windowTabs.keys()];
-    if (next.workspaceTabs.some(({ id }, index) => currentOrder[index] !== id)) {
+    if (!mac && next.workspaceTabs.some(({ id }, index) => currentOrder[index] !== id)) {
       // Reattach only workspace entries, leaving system-managed items in place.
       for (const { id } of next.workspaceTabs) {
         const entry = windowTabs.get(id);
@@ -368,10 +370,9 @@ export async function installDesktopMenu(
   return {
     /** Refresh native check marks and toolbar wording after a display option changes. */
     async update(next: DesktopMenuState) {
-      const currentIds = [...windowTabs.keys()];
-      const macOrderChanged = mac && (currentIds.length !== next.workspaceTabs.length ||
-        currentIds.some((id, index) => next.workspaceTabs[index]?.id !== id));
-      if (macOrderChanged) await replaceMacWindowMenu(menu, windowMenuPosition, next);
+      const macMembershipChanged = mac && (windowTabs.size !== next.workspaceTabs.length ||
+        next.workspaceTabs.some(({ id }) => !windowTabs.has(id)));
+      if (macMembershipChanged) await replaceMacWindowMenu(menu, windowMenuPosition, next);
       await updateWindowTabs(next);
       await Promise.all([
         navigationPane.setChecked(next.navigationVisible),

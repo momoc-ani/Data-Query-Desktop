@@ -71,10 +71,20 @@ QueryDesk 已接入双箭头、活动标签自动滚入视野，并固定「对�
 
 ## 拖动重排标签
 
-在 Navicat Premium 18.0.6 macOS 试用实例中，把已打开的样例查询向右拖动。查询移到末尾并成为当前标签，「对象」仍固定在左侧。原版「窗口」菜单在重排后的列表顺序待复测。
+在 Navicat Premium 18.0.6 macOS 试用实例中，把已打开的样例查询向右拖动。查询移到末尾并成为当前标签，「对象」仍固定在左侧。
 
-QueryDesk 支持拖动表和查询标签。放到目标标签的左半或右半，可分别插到它前面或后面。浏览器和 macOS 原生调试包均验证了重排和选中状态。在本地 SQLite 示例库中，把「无标题」查询拖到 `projects` 左侧后，「窗口」菜单按「对象、无标题、projects」显示，每项只出现一次。点击菜单可以切换标签，关闭查询后对应条目消失。另行用 `⇧⌘[` 和 `⇧⌘]` 验证了原生快捷切换。Windows 和 Linux 原生验收待安排。
+QueryDesk 支持拖动表和查询标签。放到目标标签的左半或右半，可分别插到它前面或后面。浏览器和 macOS 原生调试包均验证了重排和选中状态。在本地 SQLite 示例库中，把「无标题」查询拖到 `projects` 左侧后，标签栏按「对象、无标题、projects」显示。初版还让「窗口」菜单跟随标签栏排序。点击菜单可以切换标签，关闭查询后对应条目消失。另行用 `⇧⌘[` 和 `⇧⌘]` 验证了原生快捷切换。Windows 和 Linux 原生验收待安排。
 
 [原版拖动前](navicat-tabs-reorder-before.png) · [原版拖动后](navicat-tabs-reorder-after.png) · [QueryDesk 浏览器重排](../../screenshots/querydesk-workspace-tabs-reordered.png)
 
 [macOS 拖动前](../../screenshots/querydesk-native-tabs-before.png) · [macOS 拖动后](../../screenshots/querydesk-native-tabs-after.png) · [macOS 重排后的窗口菜单](../../screenshots/querydesk-native-tabs-window-menu.png)
+
+### macOS 窗口菜单顺序复测
+
+在同一 Navicat Premium 18.0.6 试用实例中，将 `projects` 表拖到第一个 `Untitled` 查询右侧，标签栏顺序改变，但 Window 菜单仍把 `projects` 列在查询之前。此次截图中，主窗口以 `Navicat Premium` 单独列出。菜单的主窗口条目和分组样式另行对照。
+
+QueryDesk 的 macOS 菜单现保留原有条目的顺序，新增标签追加到文档列表，关闭标签后移除对应条目。浏览器回归验证前后切换仍按标签栏顺序。macOS 调试包实测拖动后查询在标签栏排到表前，菜单中表仍排在查询前，且可点击菜单切换和关闭查询。Windows 和 Linux 的对应原版行为待实测。
+
+[Navicat 拖动前](navicat-window-order-tabs-before.png) · [Navicat 拖动后](navicat-window-order-tabs-after.png) · [Navicat Window 菜单](navicat-window-order-after-drag.png)
+
+[QueryDesk 拖动后](../../screenshots/querydesk-native-tabs-stable-window-order-strip.png) · [QueryDesk 窗口菜单](../../screenshots/querydesk-native-tabs-stable-window-order.png)
