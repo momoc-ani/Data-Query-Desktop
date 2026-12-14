@@ -31,6 +31,8 @@
 
 文件、编辑、查看、表、工具、窗口的逐项顺序和快捷键见 [macOS 中文菜单对照](reference/macos-menus/README.md)。
 
+[主窗口逐区对照与截图](reference/workbench/main-window-audit.md) 列出当前界面的缺口及所属模块。
+
 ## 首轮外观对照
 
 原版设置 → 常规 → 外观有 `System Default`、`Light` 和 `Dark`。试用实例切换到深色后，已留存外观设置和对象区，之后恢复为系统默认。对象区截图裁去左侧连接树和右侧栏。
