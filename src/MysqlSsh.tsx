@@ -6,13 +6,14 @@ type Authentication = "password" | "publicKey" | "combined";
 
 interface Props {
   enabled: boolean;
+  blocked: boolean;
   busy: boolean;
   chinese: boolean;
   toggle: (enabled: boolean) => void;
 }
 
 /** Edit an in-memory SSH draft while the tunnel backend is pending. */
-export function MysqlSsh({ enabled, busy, chinese, toggle }: Props) {
+export function MysqlSsh({ enabled, blocked, busy, chinese, toggle }: Props) {
   const [authentication, setAuthentication] = useState<Authentication>("password");
   const [host, setHost] = useState("");
   const [port, setPort] = useState("22");
@@ -39,11 +40,12 @@ export function MysqlSsh({ enabled, busy, chinese, toggle }: Props) {
   }
 
   return <div className="mysql-ssh-panel">
-    <label className="advanced-toggle"><input type="checkbox" checked={enabled} disabled={busy}
+    <label className="advanced-toggle"><input type="checkbox" checked={enabled} disabled={blocked || busy}
       onChange={(event) => toggle(event.target.checked)} />{labels.tunnel}</label>
-    <fieldset disabled={!enabled || busy} className="mysql-ssh-endpoint">
+    {blocked && <span className="tunnel-conflict">{chinese ? "请先关闭 HTTP 隧道。" : "Turn off the HTTP tunnel first."}</span>}
+    <fieldset disabled={!enabled || busy} className="mysql-tunnel-fieldset">
       <legend>{labels.endpoint}</legend>
-      <div className="mysql-ssh-fields">
+      <div className="mysql-tunnel-fields">
         <label htmlFor="ssh-host">{labels.host}</label>
         <input id="ssh-host" value={host} onChange={(event) => setHost(event.target.value)} />
         <label htmlFor="ssh-port">{labels.port}</label>
@@ -59,7 +61,7 @@ export function MysqlSsh({ enabled, busy, chinese, toggle }: Props) {
         {authentication !== "publicKey" && <>
           <label htmlFor="ssh-password">{labels.password}</label>
           <input id="ssh-password" type="password" autoComplete="off" value={password} onChange={(event) => setPassword(event.target.value)} />
-          <label className="advanced-toggle ssh-save-option"><input type="checkbox" checked={savedPasswords[authentication]}
+          <label className="advanced-toggle tunnel-field-option"><input type="checkbox" checked={savedPasswords[authentication]}
             onChange={(event) => setSavedPasswords({ ...savedPasswords, [authentication]: event.target.checked })} />{labels.savePassword}</label>
         </>}
         {authentication !== "password" && <>
@@ -68,10 +70,10 @@ export function MysqlSsh({ enabled, busy, chinese, toggle }: Props) {
             <input id="ssh-key" value={privateKey} onChange={(event) => { setPrivateKey(event.target.value); setFileError(false); }} />
             <button type="button" aria-label={labels.browse} onClick={() => void chooseKey()}><FolderOpen size={15} /></button>
           </div>
-          {fileError && <p className="error ssh-save-option" role="alert">{labels.error}</p>}
+          {fileError && <p className="error tunnel-field-option" role="alert">{labels.error}</p>}
           <label htmlFor="ssh-passphrase">{labels.passphrase}</label>
           <input id="ssh-passphrase" type="password" autoComplete="off" value={passphrase} onChange={(event) => setPassphrase(event.target.value)} />
-          <label className="advanced-toggle ssh-save-option"><input type="checkbox" checked={savedPassphrases[authentication]}
+          <label className="advanced-toggle tunnel-field-option"><input type="checkbox" checked={savedPassphrases[authentication]}
             onChange={(event) => setSavedPassphrases({ ...savedPassphrases, [authentication]: event.target.checked })} />{labels.savePassphrase}</label>
         </>}
       </div>

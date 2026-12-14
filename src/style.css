@@ -1244,21 +1244,31 @@ input::placeholder {
 .connection-save-password input { width: 16px; min-height: 16px; margin: 0; }
 
 .mysql-ssh-panel { width: min(560px, 100%); margin: 0 auto; }
-.mysql-ssh-endpoint {
+.mysql-tunnel-fieldset {
   min-width: 0;
   margin: 14px 0 0;
   padding: 12px 16px 16px;
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.mysql-ssh-endpoint legend { padding: 0 6px; color: var(--muted); }
-.mysql-ssh-fields {
+.mysql-tunnel-fieldset legend { padding: 0 6px; color: var(--muted); }
+.mysql-tunnel-fields {
   display: grid;
   grid-template-columns: minmax(100px, 155px) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
-.mysql-ssh-fields > label:not(.ssh-save-option) { text-align: right; }
-.mysql-ssh-fields > input, .mysql-ssh-fields > select { min-width: 0; }
-.mysql-ssh-fields #ssh-port { width: min(90px, 100%); }
-.ssh-save-option { grid-column: 2; }
+.mysql-tunnel-fields > label:not(.tunnel-field-option) { text-align: right; }
+.mysql-tunnel-fields > input, .mysql-tunnel-fields > select { min-width: 0; }
+.mysql-tunnel-fields #ssh-port { width: min(90px, 100%); }
+.tunnel-field-option { grid-column: 2; }
+
+.mysql-http-panel { width: min(560px, 100%); min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; align-items: stretch; }
+.mysql-http-panel > .advanced-toggle { align-self: flex-start; }
+.mysql-http-url { display: grid; grid-template-columns: minmax(100px, 155px) minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 10px; padding: 0 16px; }
+.mysql-http-url label { text-align: right; }
+.mysql-http-url input { min-width: 0; }
+.mysql-http-base64 { margin-top: 10px; }
+.mysql-http-actions { margin-top: auto; padding-top: 16px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.mysql-http-actions span, .tunnel-conflict { color: var(--muted); font-size: 12px; }
+.tunnel-conflict { display: block; margin-top: 6px; }

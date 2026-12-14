@@ -204,6 +204,16 @@ HTTP 隧道和认证均开启，用户名、密码、Base64 开关及代理入�
 
 ![连接测试失败](navicat-mysql-test-failed.png)
 
+## QueryDesk MySQL HTTP 隧道界面预览
+
+原版复核使用本机地址的临时草稿。开启 HTTP 后，SSH 开关不可用并提示二选一。代理入口在空 URL 和填写回环 URL 时均未观察到窗口。未执行连接测试或脚本导出。[原版 HTTP 阻止 SSH](navicat-mysql-http-blocks-ssh.png)
+
+QueryDesk 支持隧道 URL、认证、用户名、密码、保存密码开关和 Base64 开关的会话草稿。SSH 与 HTTP 的开关互斥，切换页签和关闭再开启会保留草稿。启用任一隧道时禁用测试、保存、刷新数据库和 URI。代理与脚本导出入口显示待接入。浏览器回归覆盖中英、深浅模式、两个方向的互斥、草稿保留，以及启用时未调用真实数据库接口。
+
+- [默认关闭](../screenshots/querydesk-mysql-http-disabled.png)
+- [认证开启](../screenshots/querydesk-mysql-http-auth.png)
+- [英文深色 SSH 互斥状态](../screenshots/querydesk-mysql-http-blocks-ssh-en-dark.png)
+
 ## 高级页和初始查询
 
 高级页布局与默认值见 [原版高级页](navicat-mysql-advanced.png)。本机第二实例还核对了 39 个菜单项（None 及 38 个字符集），页面另有 Auto 默认值。None 会显示 Encoding 行，本轮观察到 UTF-8 项。超时、保活开关关闭时禁用对应数字框，切页前后已输入值保留。Socket 开启时常规页主机输入框禁用；实际连接语义仍需隔离环境进一步验证。

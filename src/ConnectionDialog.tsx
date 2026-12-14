@@ -8,6 +8,7 @@ import { ConnectionPicker, rememberConnectionKind } from "./ConnectionPicker";
 import { MysqlDatabases } from "./MysqlDatabases";
 import { MysqlAdvanced } from "./MysqlAdvanced";
 import { MysqlSsl } from "./MysqlSsl";
+import { MysqlHttp } from "./MysqlHttp";
 import { MysqlSsh } from "./MysqlSsh";
 
 const defaults: Profile = {
@@ -103,8 +104,10 @@ function ConnectionForm({
   back,
 }: Props & { initialKind?: Kind; initialProfile?: Profile; back?: () => void }) {
   const [profile, setProfile] = useState(() => current ?? initialProfile ?? newProfile(initialKind));
-  const [section, setSection] = useState<"general" | "advanced" | "databases" | "ssl" | "ssh" | "remarks">("general");
-  const [sshEnabled, setSshEnabled] = useState(false);
+  const [section, setSection] = useState<"general" | "advanced" | "databases" | "ssl" | "ssh" | "http" | "remarks">("general");
+  const [tunnel, setTunnel] = useState<"ssh" | "http">();
+  const sshEnabled = tunnel === "ssh";
+  const httpEnabled = tunnel === "http";
   const [password, setPassword] = useState(currentPassword);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,7 +142,7 @@ function ConnectionForm({
 
   /** Move keyboard focus between the implemented connection tabs. */
   function switchSection(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const sections = ["general", "advanced", "databases", "ssl", "ssh", "remarks"] as const;
+    const sections = ["general", "advanced", "databases", "ssl", "ssh", "http", "remarks"] as const;
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const offset = event.key === "ArrowLeft" ? -1 : 1;
@@ -149,6 +152,13 @@ function ConnectionForm({
     const next = sections[index];
     setSection(next);
     document.getElementById(`mysql-${next}-tab`)?.focus();
+  }
+
+  /** Switch the draft transport and clear feedback from the previous transport. */
+  function changeTunnel(next: typeof tunnel) {
+    setTunnel(next);
+    setMessage("");
+    setFailed(false);
   }
 
   /** Refresh a draft's database choices with an isolated short-lived connection. */
@@ -210,7 +220,7 @@ function ConnectionForm({
   }
 
   const canTest =
-    !sshEnabled && (profile.kind === "sqlite"
+    !tunnel && (profile.kind === "sqlite"
       ? profile.path.trim()
       : profile.host.trim() &&
         profile.username.trim() &&
@@ -255,7 +265,7 @@ function ConnectionForm({
                 ["general", "General", "常规"], ["advanced", "Advanced", "高级"], ["databases", "Databases", "数据库"],
                 ["ssl", "SSL", "SSL"], ["ssh", "SSH", "SSH"], ["http", "HTTP", "HTTP"], ["remarks", "Remarks", "备注"],
               ].map(([key, english, chineseLabel]) => {
-                const available = ["general", "advanced", "databases", "ssl", "ssh", "remarks"].includes(key);
+                const available = ["general", "advanced", "databases", "ssl", "ssh", "http", "remarks"].includes(key);
                 return (
                   <button key={key} type="button" role="tab"
                     aria-selected={section === key}
@@ -273,12 +283,12 @@ function ConnectionForm({
             <div className={`connection-diagram ${failed ? "failed" : ""}`} aria-hidden="true">
               <div><Database size={36} strokeWidth={1.3} /><span>QueryDesk</span></div>
               <span className="connection-line">
-                {(sshEnabled || profile.mysqlSsl?.useSsl) && <LockKeyhole className="connection-ssl-lock" size={14} />}
+                {(sshEnabled || (!httpEnabled && profile.mysqlSsl?.useSsl)) && <LockKeyhole className="connection-ssl-lock" size={14} />}
                 {failed && <AlertTriangle size={14} />}
               </span>
-              {sshEnabled && <>
-                <div><Server size={30} strokeWidth={1.5} /><span>{chinese ? "SSH 服务器" : "SSH server"}</span></div>
-                <span className="connection-line"><LockKeyhole className="connection-ssl-lock" size={14} /></span>
+              {tunnel && <>
+                <div><Server size={30} strokeWidth={1.5} /><span>{tunnel.toUpperCase()} {chinese ? "服务器" : "server"}</span></div>
+                <span className="connection-line">{sshEnabled && <LockKeyhole className="connection-ssl-lock" size={14} />}</span>
               </>}
               <div><Database size={36} strokeWidth={1.3} /><span>{t("database")}</span></div>
             </div>
@@ -422,11 +432,15 @@ function ConnectionForm({
         {mysql && (
           <div className="connection-form-body" id="mysql-ssh-panel"
             role="tabpanel" aria-labelledby="mysql-ssh-tab" hidden={section !== "ssh"}>
-            <MysqlSsh enabled={sshEnabled} chinese={chinese} busy={busy} toggle={(enabled) => {
-              setSshEnabled(enabled);
-              setMessage("");
-              setFailed(false);
-            }} />
+            <MysqlSsh enabled={sshEnabled} blocked={httpEnabled} chinese={chinese} busy={busy}
+              toggle={(enabled) => changeTunnel(enabled ? "ssh" : undefined)} />
+          </div>
+        )}
+        {mysql && (
+          <div className="connection-form-body" id="mysql-http-panel"
+            role="tabpanel" aria-labelledby="mysql-http-tab" hidden={section !== "http"}>
+            <MysqlHttp enabled={httpEnabled} blocked={sshEnabled} chinese={chinese} busy={busy}
+              toggle={(enabled) => changeTunnel(enabled ? "http" : undefined)} />
           </div>
         )}
         {mysql && (
@@ -441,8 +455,8 @@ function ConnectionForm({
               : "* Changes will be applied to all connection profiles."}</p>
           </div>
         )}
-        {sshEnabled && <div className="connection-message" role="status"><Server size={15} />
-          {chinese ? "SSH 草稿预览。隧道接通后即可保存和测试。" : "SSH draft preview. Saving and testing are available once tunnel support is connected."}
+        {tunnel && <div className="connection-message" role="status"><Server size={15} />
+          {chinese ? `${tunnel.toUpperCase()} 草稿预览。隧道接通后即可保存和测试。` : `${tunnel.toUpperCase()} draft preview. Saving and testing are available once tunnel support is connected.`}
         </div>}
         {message && (
           <div className={`connection-message ${failed ? "error" : "positive"}`} role="status">
@@ -453,7 +467,7 @@ function ConnectionForm({
           </div>
         )}
         <div className="dialog-actions">
-          {mysql && <button type="button" disabled={busy || sshEnabled} onClick={() => setUriOpen(true)}>URI</button>}
+          {mysql && <button type="button" disabled={busy || Boolean(tunnel)} onClick={() => setUriOpen(true)}>URI</button>}
           <button
             type="button"
             disabled={!canTest || busy}
