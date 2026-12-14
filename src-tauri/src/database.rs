@@ -24,15 +24,8 @@ pub async fn connect(
 fn mysql_ssl_mode(ssl: &MysqlSsl, verify: bool) -> Result<sqlx::mysql::MySqlSslMode, String> {
     use sqlx::mysql::MySqlSslMode;
 
-    if ssl.use_ssl
-        && ssl.use_authentication
-        && (!ssl.client_key.is_empty()
-            || !ssl.client_certificate.is_empty()
-            || !ssl.specified_cipher.is_empty())
-    {
-        return Err(
-            "MySQL SSL client certificates and custom ciphers are not supported yet".into(),
-        );
+    if ssl.use_ssl && ssl.use_authentication && !ssl.specified_cipher.is_empty() {
+        return Err("MySQL SSL custom ciphers are not supported yet".into());
     }
     if ssl.transport_configured && !ssl.use_ssl {
         if verify {
@@ -90,6 +83,22 @@ pub async fn connect_configured(
                 .username(&profile.username)
                 .password(password)
                 .ssl_mode(mysql_ssl_mode(&profile.mysql_ssl, verify)?);
+            let ssl = &profile.mysql_ssl;
+            if ssl.use_ssl && ssl.use_authentication {
+                match (ssl.client_certificate.is_empty(), ssl.client_key.is_empty()) {
+                    (false, false) => {
+                        options = options
+                            .ssl_client_cert(&ssl.client_certificate)
+                            .ssl_client_key(&ssl.client_key);
+                    }
+                    (true, true) => {}
+                    _ => {
+                        return Err(
+                            "Choose both a MySQL client certificate and its private key".into()
+                        )
+                    }
+                }
+            }
             if mysql_verifies_ca(&profile.mysql_ssl) {
                 options = options.ssl_ca(&profile.mysql_ssl.ca_certificate);
             }
@@ -697,28 +706,70 @@ mod tests {
         tauri::async_runtime::block_on(verify_local_server("mysql", "QUERYDESK_TEST_MYSQL_PORT"));
     }
 
+    // Build a profile for the dedicated loopback MySQL TLS container.
+    fn tls_test_profile() -> Profile {
+        Profile {
+            id: "tls-probe".into(),
+            name: "Local TLS test".into(),
+            kind: "mysql".into(),
+            host: "127.0.0.1".into(),
+            port: std::env::var("QUERYDESK_TEST_MYSQL_PORT")
+                .unwrap()
+                .parse()
+                .unwrap(),
+            username: "querydesk".into(),
+            database: "querydesk".into(),
+            path: String::new(),
+            remarks: String::new(),
+            mysql_databases: MysqlDatabaseList::default(),
+            mysql_advanced: MysqlAdvanced::default(),
+            mysql_ssl: MysqlSsl::default(),
+        }
+    }
+
+    // Verify the client certificate is actually presented to a MySQL account requiring X509.
+    #[test]
+    #[ignore = "requires an isolated MySQL account with REQUIRE X509 and its test certificate files"]
+    fn mysql_client_certificate_local_smoke() {
+        tauri::async_runtime::block_on(async {
+            let mut profile = tls_test_profile();
+            let ssl = &mut profile.mysql_ssl;
+            ssl.use_ssl = true;
+            ssl.use_authentication = true;
+            ssl.verify_server_certificate = true;
+            ssl.ca_certificate = std::env::var("QUERYDESK_TEST_MYSQL_CA").unwrap();
+            let password = "querydesk-test";
+            let Err(error) = connect(&profile, password, None).await else {
+                panic!("X509 account accepted a connection without a client certificate");
+            };
+            assert!(error.contains("1045"), "{error}");
+            profile.mysql_ssl.client_certificate =
+                std::env::var("QUERYDESK_TEST_MYSQL_CLIENT_CERT").unwrap();
+            let Err(error) = connect(&profile, password, None).await else {
+                panic!("MySQL accepted a client certificate without its key");
+            };
+            assert!(error.contains("private key"), "{error}");
+            profile.mysql_ssl.client_key =
+                std::env::var("QUERYDESK_TEST_MYSQL_CLIENT_KEY").unwrap();
+            connect(&profile, password, None)
+                .await
+                .unwrap()
+                .close()
+                .await;
+            profile.mysql_ssl.use_authentication = false;
+            let Err(error) = connect(&profile, password, None).await else {
+                panic!("Client certificate was used with authentication disabled");
+            };
+            assert!(error.contains("1045"), "{error}");
+        });
+    }
+
     // Verify a TLS-only server rejects explicit plaintext and negotiates a cipher with SSL enabled.
     #[test]
     #[ignore = "requires an isolated MySQL server with require_secure_transport enabled"]
     fn mysql_tls_local_smoke() {
         tauri::async_runtime::block_on(async {
-            let mut profile = Profile {
-                id: "tls-probe".into(),
-                name: "Local TLS test".into(),
-                kind: "mysql".into(),
-                host: "127.0.0.1".into(),
-                port: std::env::var("QUERYDESK_TEST_MYSQL_PORT")
-                    .unwrap()
-                    .parse()
-                    .unwrap(),
-                username: "querydesk".into(),
-                database: "querydesk".into(),
-                path: String::new(),
-                remarks: String::new(),
-                mysql_databases: MysqlDatabaseList::default(),
-                mysql_advanced: MysqlAdvanced::default(),
-                mysql_ssl: MysqlSsl::default(),
-            };
+            let mut profile = tls_test_profile();
             let password = "querydesk-test";
             // Existing profiles should still connect to TLS-only servers through Preferred mode.
             connect(&profile, password, None)

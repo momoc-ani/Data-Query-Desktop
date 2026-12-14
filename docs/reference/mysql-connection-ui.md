@@ -80,6 +80,17 @@ QueryDesk 尝试将该开关接到 SQLx 0.8.6 的 `VerifyCa`。同一台服务�
 
 2026-12-14，QueryDesk 使用 SQLx 0.9.0 在相同地址和同类 MySQL 自动生成证书上完成回归。正确 CA 成功，服务器叶证书作为 CA 时被拒绝，关闭校验后连接成功。全局证书验证开启时仍检查主机名。原版勾选校验且留空 CA 时曾连接成功，QueryDesk 在这一状态要求先选择 CA，确保所请求的校验实际执行。客户端证书和自定义密码套件仍待接入。
 
+### 客户端证书认证
+
+2026-12-14 在 Navicat 18.0.6 第二实例及 QueryDesk macOS 调试包上使用本机 MySQL 8.4.13，测试账号要求 `REQUIRE X509`。两边均使用新建草稿，测试后取消。
+
+| 场景 | 结果 | Navicat | QueryDesk |
+| --- | --- | --- | --- |
+| 开启 SSL 和认证，客户端证书与私钥留空 | 返回 1045 | [原版失败](navicat-mysql-x509-empty.png) | [QueryDesk 失败](../screenshots/querydesk-x509-empty.png) |
+| 填入配套 PEM 客户端证书和私钥，填入 CA 并启用 CA 校验 | 连接成功 | [原版成功](navicat-mysql-x509-valid.png) | [QueryDesk 成功](../screenshots/querydesk-x509-valid.png) |
+
+QueryDesk 单独填写客户端证书时提示补齐私钥。关闭认证后保留路径，连接时跳过客户端证书，测试账号再次返回 1045。
+
 ### SSH 密码认证
 
 SSH 开启，端口 22，密码认证，保存密码勾选。连接示意图显示 SSH Server。
