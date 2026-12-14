@@ -27,6 +27,7 @@ function newProfile(kind: Kind): Profile {
   return {
     ...defaults,
     kind,
+    savePassword: kind === "mysql",
     host: kind === "mysql" ? "localhost" : defaults.host,
     port: kind === "mysql" ? 3306 : kind === "postgres" ? 5432 : 0,
     username: kind === "mysql" ? "root" : kind === "postgres" ? "postgres" : "",
@@ -192,7 +193,7 @@ function ConnectionForm({
         setMessage(t("connectionTested"));
       } else {
         await saved(
-          await call<Profile>("save_profile", { profile: next }),
+          await call<Profile>("save_profile", { profile: next, password: next.kind === "mysql" && next.savePassword ? password : null }),
           password,
         );
         if (!current) rememberConnectionKind(next.kind);
@@ -370,10 +371,15 @@ function ConnectionForm({
               <input
                 id="conn-password"
                 type="password"
-                placeholder={t("sessionPassword")}
+                placeholder={profile.savePassword ? undefined : t("sessionPassword")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              {mysql && <label className="connection-save-password">
+                <input type="checkbox" checked={Boolean(profile.savePassword)} disabled={busy}
+                  onChange={(event) => field("savePassword", event.target.checked)} />
+                {t("savePassword")}
+              </label>}
               <label htmlFor="conn-db">{t("database")}</label>
               <input
                 id="conn-db"

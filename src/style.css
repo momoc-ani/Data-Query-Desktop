@@ -1233,3 +1233,12 @@ input::placeholder {
   padding: 8px;
 }
 .initial-query-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
+
+.mysql-connection-dialog .form-grid > .connection-save-password {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+}
+.connection-save-password input { width: 16px; min-height: 16px; margin: 0; }

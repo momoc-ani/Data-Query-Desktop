@@ -18,9 +18,18 @@
 
 ## 常规页保存密码
 
-用户补充的中文截图标出了「保存密码」的位置。原版新建 MySQL 连接时，复选框位于密码输入框正下方，默认勾选。此前在第二实例读取常规页控件也确认了默认值。保存后重启、取消勾选和取消编辑的行为仍需用临时连接核对。
+用户补充的中文截图标出了「保存密码」的位置。原版新建 MySQL 连接时，复选框位于密码输入框正下方，默认勾选。此前在第二实例读取常规页控件也确认了默认值。
 
 [保存密码位置（用户提供）](navicat-mysql-save-password-zh.png)
+
+在原版第二实例中，新建临时连接并勾选保存密码，重新打开编辑页时密码以掩码显示。取消勾选后，当前密码框变为禁用，掩码仍在。取消编辑再打开，原勾选状态和密码仍在。原版记录覆盖重开编辑；未重启原版。
+
+QueryDesk 在 macOS 上实测了保存、重启回填、取消编辑和取消勾选后保存。取消勾选并保存后，钥匙串条目已移除，重启后密码框为空。QueryDesk 在取消勾选时仍可输入密码，以便测试连接或在本次运行期间使用。旧连接沿用会话内保存方式，直到用户主动勾选。Windows 与 Linux 凭据库待实机验收。
+
+| 状态 | Navicat | QueryDesk |
+| --- | --- | --- |
+| 重新打开连接 | [原版勾选](navicat-mysql-password-reopened.png) | [重启后回填](../screenshots/querydesk-mysql-password-reopened.png) |
+| 取消勾选 | [原版草稿](navicat-mysql-password-unchecked.png) | [保存并重启后](../screenshots/querydesk-mysql-password-unchecked.png) |
 
 ## 布局观察
 

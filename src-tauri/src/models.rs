@@ -10,6 +10,8 @@ pub struct Profile {
     pub host: String,
     pub port: u16,
     pub username: String,
+    #[serde(default)]
+    pub save_password: bool,
     pub database: String,
     pub path: String,
     #[serde(default)]
@@ -180,6 +182,7 @@ mod tests {
         });
         let mut profile: Profile = serde_json::from_value(legacy).unwrap();
         assert!(profile.remarks.is_empty());
+        assert!(!profile.save_password);
         assert!(!profile.mysql_databases.enabled);
         assert!(profile.mysql_databases.entries.is_empty());
         assert_eq!(profile.mysql_advanced.character_set, "Auto");

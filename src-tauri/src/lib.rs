@@ -1,3 +1,4 @@
+mod credentials;
 mod database;
 mod logging;
 mod models;
@@ -58,10 +59,28 @@ async fn write_json<T: Serialize>(path: &std::path::Path, data: &T) -> Result<()
 }
 
 #[tauri::command]
-// List saved connection profiles. Passwords are held only in the frontend's current session.
+// List saved connection metadata without credential contents.
 async fn list_profiles(state: tauri::State<'_, AppState>) -> Result<Vec<Profile>, String> {
     let _guard = state.storage.lock().await;
     read_json(&state.directory.join("connections.json")).await
+}
+
+#[tauri::command]
+// Read a registered profile's password when persistent saving is enabled.
+async fn load_profile_password(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<Option<String>, String> {
+    let _guard = state.storage.lock().await;
+    let profiles: Vec<Profile> = read_json(&state.directory.join("connections.json")).await?;
+    if profiles
+        .iter()
+        .any(|p| p.id == id && p.kind == "mysql" && p.save_password)
+    {
+        credentials::read(&id).await
+    } else {
+        Ok(None)
+    }
 }
 
 #[tauri::command]
@@ -69,6 +88,7 @@ async fn list_profiles(state: tauri::State<'_, AppState>) -> Result<Vec<Profile>
 async fn save_profile(
     state: tauri::State<'_, AppState>,
     mut profile: Profile,
+    password: Option<String>,
 ) -> Result<Profile, String> {
     let _guard = state.storage.lock().await;
     if profile.name.trim().is_empty() {
@@ -90,9 +110,38 @@ async fn save_profile(
     }
     let path = state.directory.join("connections.json");
     let mut profiles: Vec<Profile> = read_json(&path).await?;
+    profile.save_password &= profile.kind == "mysql";
+    let had_password = profiles
+        .iter()
+        .any(|p| p.id == profile.id && p.save_password);
+    let change_credential = if profile.save_password {
+        password
+            .as_ref()
+            .is_some_and(|value| had_password || !value.is_empty())
+    } else {
+        had_password
+    };
+    let previous = if change_credential && had_password {
+        credentials::read(&profile.id).await?
+    } else {
+        None
+    };
+    if change_credential {
+        let next = password.filter(|value| profile.save_password && !value.is_empty());
+        credentials::write(&profile.id, next).await?;
+    }
     profiles.retain(|p| p.id != profile.id);
     profiles.push(profile.clone());
-    write_json(&path, &profiles).await?;
+    if let Err(error) = write_json(&path, &profiles).await {
+        if change_credential {
+            credentials::write(&profile.id, previous)
+                .await
+                .map_err(|rollback| {
+                    format!("{error}. Could not restore the previous credential: {rollback}")
+                })?;
+        }
+        return Err(error);
+    }
     eprintln!("[profile] saved id={} driver={}", profile.id, profile.kind);
     Ok(profile)
 }
@@ -103,8 +152,26 @@ async fn delete_profile(state: tauri::State<'_, AppState>, id: String) -> Result
     let _guard = state.storage.lock().await;
     let path = state.directory.join("connections.json");
     let mut profiles: Vec<Profile> = read_json(&path).await?;
+    let stored = profiles.iter().any(|p| p.id == id && p.save_password);
+    let previous = if stored {
+        credentials::read(&id).await?
+    } else {
+        None
+    };
+    if previous.is_some() {
+        credentials::write(&id, None).await?;
+    }
     profiles.retain(|p| p.id != id);
-    write_json(&path, &profiles).await?;
+    if let Err(error) = write_json(&path, &profiles).await {
+        if previous.is_some() {
+            credentials::write(&id, previous)
+                .await
+                .map_err(|rollback| {
+                    format!("{error}. Could not restore the previous credential: {rollback}")
+                })?;
+        }
+        return Err(error);
+    }
     disconnect_profile(state.clone(), id).await
 }
 
@@ -382,6 +449,7 @@ async fn create_sample(state: tauri::State<'_, AppState>) -> Result<Profile, Str
         mysql_databases: MysqlDatabaseList::default(),
         mysql_advanced: MysqlAdvanced::default(),
         mysql_ssl: MysqlSsl::default(),
+        save_password: false,
         path: state
             .directory
             .join("sample.sqlite")
@@ -391,7 +459,7 @@ async fn create_sample(state: tauri::State<'_, AppState>) -> Result<Profile, Str
     let db = database::connect(&profile, "", None).await?;
     db.query("CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL, owner TEXT, status TEXT DEFAULT 'active', budget NUMERIC, created_at TEXT); CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, project_id INTEGER REFERENCES projects(id), title TEXT NOT NULL, completed INTEGER DEFAULT 0); CREATE VIEW IF NOT EXISTS active_projects AS SELECT * FROM projects WHERE status = 'active'; INSERT INTO projects SELECT 1,'QueryDesk','Engineering','active',24000,'2026-12-10' WHERE NOT EXISTS (SELECT 1 FROM projects); INSERT OR IGNORE INTO projects VALUES (2,'Website redesign','Design','active',12500,'2026-12-08'),(3,'Data platform','Analytics','planning',48000,'2026-12-05'),(4,'Mobile application','Product','active',36000,'2026-12-03'),(5,'Documentation','Engineering','completed',3200,'2026-12-01'); INSERT OR IGNORE INTO tasks VALUES (1,1,'Connection management',1),(2,1,'SQL workspace',1),(3,1,'Schema designer',0);").await?;
     db.close().await;
-    save_profile(state, profile).await
+    save_profile(state, profile, None).await
 }
 
 // Rotate bounded local logs and append an event under the shared storage lock.
@@ -588,6 +656,7 @@ pub fn run() {
             open_external_editor,
             ask_ai,
             list_profiles,
+            load_profile_password,
             save_profile,
             delete_profile,
             test_connection,

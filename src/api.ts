@@ -49,6 +49,7 @@ export interface Profile {
   host: string;
   port: number;
   username: string;
+  savePassword?: boolean;
   database: string;
   path: string;
   remarks?: string;

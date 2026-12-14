@@ -641,6 +641,7 @@ mod tests {
             mysql_databases: MysqlDatabaseList::default(),
             mysql_advanced: MysqlAdvanced::default(),
             mysql_ssl: MysqlSsl::default(),
+            save_password: false,
             path: String::new(),
         };
         if kind == "mysql" {
@@ -724,6 +725,7 @@ mod tests {
             mysql_databases: MysqlDatabaseList::default(),
             mysql_advanced: MysqlAdvanced::default(),
             mysql_ssl: MysqlSsl::default(),
+            save_password: false,
         }
     }
 

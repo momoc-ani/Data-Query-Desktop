@@ -119,7 +119,7 @@ function App() {
   const [dirtyTables, setDirtyTables] = useState<Record<string, boolean>>({});
   const [treeFields, setTreeFields] = useState<Record<string, string[]>>({});
   const [active, setActive] = useState("");
-  const [dialog, setDialog] = useState<{ profile?: Profile }>();
+  const [dialog, setDialog] = useState<{ profile?: Profile; password?: string }>();
   const [connectionMenu, setConnectionMenu] = useState<{
     profile: Profile;
     x: number;
@@ -316,15 +316,22 @@ function App() {
     }
   }
 
+  /** Use the current session value first, then load an opted-in system credential. */
+  async function profilePassword(profile: Profile) {
+    return passwords[profile.id] ?? (profile.kind === "mysql" && profile.savePassword
+      ? await call<string | null>("load_profile_password", { id: profile.id }) ?? ""
+      : "");
+  }
+
   /** Open a specific database and populate its catalog panel and tree. */
   async function loadCatalog(
     profile: Profile,
     database: string,
-    password = passwords[profile.id] ?? "",
+    password?: string,
   ) {
     const id = await call<string>("open_connection", {
       profile,
-      password,
+      password: password ?? await profilePassword(profile),
       database,
     });
     const objects = await call<DbObject[]>("list_objects", { id });
@@ -350,8 +357,9 @@ function App() {
   /** Connect to a profile and list its databases before choosing the initial catalog. */
   async function connect(
     profile: Profile,
-    password = passwords[profile.id] ?? "",
+    password?: string,
   ) {
+    password ??= await profilePassword(profile);
     const custom = profile.kind === "mysql" && profile.mysqlDatabases?.enabled
       ? profile.mysqlDatabases.entries.filter((entry) => entry.enabled)
       : undefined;
@@ -1373,8 +1381,9 @@ function App() {
               {t(groups[connectionMenu.profile.id] ? "disconnect" : "connect")}
             </button>
             <button role="menuitem" disabled={busy} onClick={() => {
-              setDialog({ profile: connectionMenu.profile });
+              const profile = connectionMenu.profile;
               setConnectionMenu(undefined);
+              void perform(async () => setDialog({ profile, password: await profilePassword(profile) }));
             }}><Settings2 size={15} />{t("editConnection")}</button>
             <button role="menuitem" disabled={busy} onClick={() => {
               const profile = connectionMenu.profile;
@@ -1459,7 +1468,7 @@ function App() {
           t={t}
           locale={locale}
           current={dialog.profile}
-          currentPassword={passwords[dialog.profile?.id ?? ""] ?? ""}
+          currentPassword={dialog.password ?? ""}
           close={() => setDialog(undefined)}
           saved={async (profile, password) => {
             if (groups[profile.id]) await disconnect(profile);
