@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Profile } from "./api";
+import { defaultMysqlSsl, type Profile } from "./api";
 import type { Locale, Translate } from "./i18n";
 
 interface Props {
@@ -12,23 +12,42 @@ interface Props {
   apply: (profile: Profile, password: string) => void;
 }
 
+const sslFlags = {
+  "Conn.UseSSL": "useSsl",
+  "Conn.SSL.UseAuthentication": "useAuthentication",
+  "Conn.SSL.VerifyCAName": "verifyServerCertificate",
+} as const;
+const clientKeyPassword = "Conn.SSL.ClientKeyPassword";
+const passwordPlaceholder = "<PASSWORD>";
+
 /** Edit the verified MySQL URI fields without changing the form until Apply. */
 export function ConnectionUriDialog({ profile, password, locale, t, close, apply, empty = false }: Props) {
   const chinese = locale === "zh-CN";
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState(() => {
     if (empty) return "";
+    const ssl = profile.mysqlSsl ?? defaultMysqlSsl;
     const params = new URLSearchParams({
       "Conn.Host": profile.host,
       "Conn.Name": profile.name,
       "Conn.Port": String(profile.port),
       "Conn.UseHTTP": "false",
       "Conn.UseSSH": "false",
-      "Conn.UseSSL": "false",
+      "Conn.UseSSL": String(ssl.useSsl),
       "Conn.UseSocketFile": "false",
       "Conn.Username": profile.username,
-      "Conn.Password": "<PASSWORD>",
+      "Conn.Password": passwordPlaceholder,
     });
+    if (ssl.useSsl) {
+      params.set("Conn.SSL.UseAuthentication", String(ssl.useAuthentication));
+      if (ssl.useAuthentication) {
+        params.set("Conn.SSL.VerifyCAName", String(ssl.verifyServerCertificate));
+        params.set(clientKeyPassword, passwordPlaceholder);
+      }
+    } else if (!ssl.transportConfigured) {
+      // An older profile without an explicit switch still uses the legacy TLS policy.
+      params.delete("Conn.UseSSL");
+    }
     return `navicat://conn.mysql?${params}`;
   });
   const [error, setError] = useState("");
@@ -50,12 +69,22 @@ export function ConnectionUriDialog({ profile, password, locale, t, close, apply
       }
       const params = uri.searchParams;
       const fields = ["Conn.Host", "Conn.Name", "Conn.Port", "Conn.Username", "Conn.Password"];
-      const flags = ["Conn.UseHTTP", "Conn.UseSSH", "Conn.UseSSL", "Conn.UseSocketFile"];
+      const flags = ["Conn.UseHTTP", "Conn.UseSSH", "Conn.UseSocketFile"];
+      const ssl = { ...(profile.mysqlSsl ?? defaultMysqlSsl) };
       // Reject options whose behavior has not been connected to the backend yet.
       for (const [key, value] of params) {
         if (params.getAll(key).length !== 1) {
           throw new Error(chinese ? `参数重复：${key}` : `Duplicate parameter: ${key}`);
         }
+        if (Object.hasOwn(sslFlags, key)) {
+          if (value !== "true" && value !== "false") {
+            throw new Error(chinese ? `参数必须为 true 或 false：${key}` : `Use true or false for ${key}.`);
+          }
+          ssl[sslFlags[key as keyof typeof sslFlags]] = value === "true";
+          if (key === "Conn.UseSSL") ssl.transportConfigured = true;
+          continue;
+        }
+        if (key === clientKeyPassword && value === passwordPlaceholder) continue;
         if (!fields.includes(key) && !(flags.includes(key) && value === "false")) {
           throw new Error(chinese ? `暂不支持此 URI 参数：${key}` : `Unsupported URI parameter: ${key}`);
         }
@@ -75,7 +104,8 @@ export function ConnectionUriDialog({ profile, password, locale, t, close, apply
         host,
         port,
         username,
-      }, incomingPassword === null || incomingPassword === "<PASSWORD>" ? password : incomingPassword);
+        mysqlSsl: ssl,
+      }, incomingPassword === null || incomingPassword === passwordPlaceholder ? password : incomingPassword);
     } catch (reason) {
       setError(reason instanceof TypeError
         ? (chinese ? "URI 格式无效，请检查后重试。" : "Invalid URI. Check the format and try again.")

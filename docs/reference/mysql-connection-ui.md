@@ -106,6 +106,17 @@ QueryDesk 尝试将该开关接到 SQLx 0.8.6 的 `VerifyCa`。同一台服务�
 
 QueryDesk 单独填写客户端证书时提示补齐私钥。关闭认证后保留路径，连接时跳过客户端证书，测试账号再次返回 1045。
 
+### SSL URI 导入和导出
+
+2026-12-14 使用 Navicat 18.0.6 第二实例和 QueryDesk macOS 调试包验证，测试使用新建草稿。原版导出的 URI 包含 `Conn.UseSSL`、`Conn.SSL.UseAuthentication`、`Conn.SSL.VerifyCAName` 和 `Conn.SSL.ClientKeyPassword=<PASSWORD>`。本次原版草稿中填写的证书路径没有出现在导出的 URI 中。将 URI 导入新草稿，三个开关均回填为开启。用只包含主机和 `Conn.UseSSL=false` 的 URI 编辑该草稿时，原版将认证和 CA 校验也恢复为默认关闭。
+
+QueryDesk 导入时只更新 URI 明确给出的字段，保留编辑中省略的开关和本地证书路径。旧配置若仍使用原先的 TLS 策略，导出时省略 SSL 开关，避免编辑后重新应用改变连接方式。客户端密钥密码参数仅接受占位符。证书路径需要在 SSL 页填写，启用 CA 校验的草稿须提供 CA 文件才能连接。
+
+| 场景 | Navicat | QueryDesk |
+| --- | --- | --- |
+| 导入后显示三个开关 | [原版导入](navicat-mysql-ssl-uri-import.png) | [QueryDesk 导入](../screenshots/querydesk-mysql-ssl-uri-import.png) |
+| 生成 SSL URI | [原版导出](navicat-mysql-ssl-uri-editor.png) | [QueryDesk 导出](../screenshots/querydesk-mysql-ssl-uri-editor.png) |
+
 ### SSH 密码认证
 
 SSH 开启，端口 22，密码认证，保存密码勾选。连接示意图显示 SSH Server。
