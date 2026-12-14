@@ -81,10 +81,18 @@ QueryDesk 支持拖动表和查询标签。放到目标标签的左半或右半�
 
 ### macOS 窗口菜单顺序复测
 
-在同一 Navicat Premium 18.0.6 试用实例中，将 `projects` 表拖到第一个 `Untitled` 查询右侧，标签栏顺序改变，但 Window 菜单仍把 `projects` 列在查询之前。此次截图中，主窗口以 `Navicat Premium` 单独列出。菜单的主窗口条目和分组样式另行对照。
+在同一 Navicat Premium 18.0.6 试用实例中，将 `projects` 表拖到第一个 `Untitled` 查询右侧，标签栏顺序改变，但 Window 菜单仍把 `projects` 列在查询之前。此次截图中，主窗口以 `Navicat Premium` 单独列出。主窗口条目和分组的复测见下节。
 
 QueryDesk 的 macOS 菜单现保留原有条目的顺序，新增标签追加到文档列表，关闭标签后移除对应条目。浏览器回归验证前后切换仍按标签栏顺序。macOS 调试包实测拖动后查询在标签栏排到表前，菜单中表仍排在查询前，且可点击菜单切换和关闭查询。Windows 和 Linux 的对应原版行为待实测。
 
 [Navicat 拖动前](navicat-window-order-tabs-before.png) · [Navicat 拖动后](navicat-window-order-tabs-after.png) · [Navicat Window 菜单](navicat-window-order-after-drag.png)
 
 [QueryDesk 拖动后](../../screenshots/querydesk-native-tabs-stable-window-order-strip.png) · [QueryDesk 窗口菜单](../../screenshots/querydesk-native-tabs-stable-window-order.png)
+
+### macOS 主窗口条目与分组
+
+在 Navicat Premium 18.0.6 试用实例里，从 `projects` 表切到 Window 菜单里的 `Navicat Premium`，焦点回到「对象」工作台。菜单依次显示标签切换命令、`Bring All to Front`、应用主窗口和文档列表，组间有分隔线。主窗口激活时只勾选应用名，激活 `projects` 时只勾选表条目。
+
+QueryDesk 将「对象」工作台显示为单独的 `QueryDesk` 主窗口条目，在下方单独列出文档。菜单包含原生「全部置于前面」。macOS 调试包用本地 SQLite 示例验证了点击主窗口和表条目均可切换，菜单只勾选当前项，关闭最后一个文档后回到主窗口。Windows 和 Linux 的原版行为仍待实测。
+
+[Navicat 主窗口勾选](navicat-window-main-selected.png) · [Navicat 表条目勾选](navicat-window-order-after-drag.png) · [QueryDesk 主窗口勾选](../../screenshots/querydesk-native-window-main-selected.png) · [QueryDesk 表条目勾选](../../screenshots/querydesk-native-window-bring-all.png)

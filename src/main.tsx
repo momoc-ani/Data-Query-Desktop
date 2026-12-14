@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { confirm } from "@tauri-apps/plugin-dialog";
 import {
@@ -220,6 +221,15 @@ function App() {
   ]);
   const windowTabs = useMemo(() => JSON.parse(windowTabsKey) as DesktopMenuState["workspaceTabs"], [windowTabsKey]);
   const [windowMenuSelection, refreshWindowMenuSelection] = useState(0);
+
+  useEffect(() => {
+    if (!isTauri() || !/Mac/.test(navigator.platform)) return;
+    // Keep the selection listener active when AppKit replaces the Window submenu.
+    const unlisten = listen<string>("workspace-tab-selected", ({ payload }) => {
+      menuAction.current({ selectTab: payload });
+    });
+    return () => { void unlisten.then((dispose) => dispose()); };
+  }, []);
 
   useEffect(() => {
     if (!isTauri()) return;

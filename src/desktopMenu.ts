@@ -124,7 +124,11 @@ export async function installDesktopMenu(
         previousTab,
         nextTab,
         separator,
-        ...tabs,
+        ...(mac ? [
+          { item: "BringAllToFront", text: label("Bring All to Front", "全部置于前面") } as const,
+          separator,
+        ] : []),
+        ...(mac && tabs.length > 1 ? [tabs[0], separator, ...tabs.slice(1)] : tabs),
       ],
     });
   }
@@ -135,9 +139,9 @@ export async function installDesktopMenu(
   function createWindowTab(id: string, title: string, activeTab: string) {
     return CheckMenuItem.new({
       id: `workspace-tab:${id}`,
-      text: title,
+      text: mac && id === "" ? "QueryDesk" : title,
       checked: id === activeTab,
-      action: () => dispatch({ selectTab: id }),
+      ...(mac ? {} : { action: () => dispatch({ selectTab: id }) }),
     });
   }
 
@@ -186,7 +190,7 @@ export async function installDesktopMenu(
         continue;
       }
       if (entry.title !== title) {
-        await entry.item.setText(title);
+        await entry.item.setText(mac && id === "" ? "QueryDesk" : title);
         entry.title = title;
       }
       await entry.item.setChecked(checked);
@@ -207,7 +211,18 @@ export async function installDesktopMenu(
     await previousTab.setEnabled(enabled);
     await nextTab.setEnabled(enabled);
   }
-  await updateWindowTabs(state);
+  if (mac) {
+    const initialItems = [];
+    for (const { id, title } of state.workspaceTabs) {
+      const item = await createWindowTab(id, title, state.activeTab);
+      windowTabs.set(id, { item, title });
+      initialItems.push(item);
+    }
+    await windowMenu.close();
+    windowMenu = await createWindowMenu(initialItems);
+  } else {
+    await updateWindowTabs(state);
+  }
   const helpMenu = await Submenu.new({
     text: label("Help", "帮助"),
     items: [

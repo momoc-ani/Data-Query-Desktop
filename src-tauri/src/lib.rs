@@ -8,6 +8,8 @@ use models::*;
 use serde::Serialize;
 use std::{collections::BTreeMap, path::PathBuf};
 use tauri::Manager;
+#[cfg(target_os = "macos")]
+use tauri::Emitter;
 use tokio::sync::{Mutex, RwLock};
 
 #[derive(Clone)]
@@ -608,6 +610,15 @@ async fn ask_ai(
         .ok_or_else(|| "AI response has no message content".into())
 }
 
+/// Let the workspace menu represent the main window and its active tab.
+#[cfg(target_os = "macos")]
+fn configure_macos_window_menu(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let native = window.ns_window()?.cast::<objc2_app_kit::NSWindow>();
+    // Tauri setup owns the window and runs on the AppKit main thread.
+    unsafe { &*native }.setExcludedFromWindowsMenu(true);
+    Ok(())
+}
+
 // Configure the native desktop host and register the database command boundary.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -620,6 +631,17 @@ pub fn run() {
                     |summary| eprintln!("[webview] document={summary}"),
                 ).map_err(|error| eprintln!("[webview] document inspection failed: {error}"));
             }
+        })
+        .on_menu_event(|app, event| {
+            // Route workspace selections independently of the rebuilt macOS submenu.
+            #[cfg(target_os = "macos")]
+            if let Some(tab) = event.id().as_ref().strip_prefix("workspace-tab:") {
+                if let Err(error) = app.emit_to("main", "workspace-tab-selected", tab) {
+                    eprintln!("[menu] workspace selection failed: {error}");
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
         })
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -642,6 +664,8 @@ pub fn run() {
                     window.is_visible(),
                     window.is_minimized()
                 );
+                #[cfg(target_os = "macos")]
+                configure_macos_window_menu(&window)?;
                 window.show()?;
                 window.unminimize()?;
                 window.set_focus()?;
