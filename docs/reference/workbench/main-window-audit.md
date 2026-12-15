@@ -96,3 +96,11 @@ QueryDesk 的 macOS 菜单现保留原有条目的顺序，新增标签追加到
 QueryDesk 将「对象」工作台显示为单独的 `QueryDesk` 主窗口条目，在下方单独列出文档。菜单包含原生「全部置于前面」。macOS 调试包用本地 SQLite 示例验证了点击主窗口和表条目均可切换，菜单只勾选当前项，关闭最后一个文档后回到主窗口。Windows 和 Linux 的原版行为仍待实测。
 
 [Navicat 主窗口勾选](navicat-window-main-selected.png) · [Navicat 表条目勾选](navicat-window-order-after-drag.png) · [QueryDesk 主窗口勾选](../../screenshots/querydesk-native-window-main-selected.png) · [QueryDesk 表条目勾选](../../screenshots/querydesk-native-window-bring-all.png)
+
+### 查询标签内的上一页和下一页
+
+2026-12-15 在 Navicat Premium 18.0.6 macOS 试用实例中，查询标签的 Window 菜单在前后标签命令下方另列 `Select Previous Page In Tab` 和 `Select Next Page In Tab`，界面显示 `⌘<` 和 `⌘>`。在空白查询中观察到命令呈灰色。在已有查询结果的样例标签中，命令可用。
+
+在已有结果的标签上选中 `Summary` 或 `Result 1` 后，试用菜单命令和键盘操作，结果区选中项没有变化。本地 MySQL 样例连接无法重新连通，此轮未验证多结果集。后续用独立的本地 SQLite 样例复测多结果、焦点和首尾行为，确认实际切换目标后再接入 QueryDesk。
+
+[原版已有结果的查询菜单](navicat-window-query-page-commands.png) · [原版空白查询菜单](navicat-window-empty-query-page-commands.png)
