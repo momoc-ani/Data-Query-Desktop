@@ -2,6 +2,8 @@
 
 QueryDesk 是一个使用 Rust、Tauri 2、React 和 TypeScript 构建的数据库桌面客户端。目标平台是 Windows、macOS 和 Linux。版本目标、进度和验证记录见 [TASKS.md](TASKS.md)。
 
+[上下文交接文档](docs/HANDOFF.md) 记录当前基线、代码入口和下一轮复测步骤。
+
 ## 本地运行
 
 安装 Rust、Node.js 24、pnpm 11 和对应系统的 [Tauri 开发依赖](https://v2.tauri.app/start/prerequisites/)，然后在仓库根目录运行。
